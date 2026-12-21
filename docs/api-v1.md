@@ -425,3 +425,72 @@ Errors: `429 rate_limited`, `500 internal`, `503 unavailable`.
 - The client fetches the config at app start and then every
   `refresh_interval_seconds` while running. Failures follow the retry rules in
   [Rate limits](#rate-limits).
+
+## Feature IDs
+
+Every Mauve feature that the server can switch off has a stable ID. The client
+checks the switch at the feature's entry point, see
+[Feature switches](#feature-switches).
+
+Rules:
+
+- An ID matches `^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*$`. A dot separates a
+  parent from a child.
+- IDs never change meaning and are never reused. A feature removed from Mauve
+  keeps its row here, marked retired.
+- `orbit.*` is reserved for features that talk to Orbit.
+- New IDs are additive: a Mauve release adds its rows to this table in the same
+  change that adds the switch check. Mauve 1.0 may add IDs while wiring entry
+  points.
+- A feature without an ID cannot be switched off.
+
+Paths are relative to `TMessagesProj/src/main/java/app/exteraless/` (Java) or
+`TMessagesProj/src/main/kotlin/app/exteraless/` (Kotlin) in `x-mauve/mauve4A`,
+as of `034af7bc`.
+
+### Orbit features
+
+| ID | Feature | Where |
+|----|---------|-------|
+| `orbit.badges` | Showing badges next to names | `badges/ExtraBadgesController` |
+| `orbit.client_mark` | Showing and sending the client mark | `badges/ExtraBadgesRegistration`, `badges/ClientMarkBottomSheet` |
+| `orbit.backup` | Cloud backup of settings | `settings/OpenExteraCloudActivity`, `tw/nekomimi/nekogram/helpers/CloudSettingsHelper` (from `java/`), and their replacement |
+
+### Features that use other services
+
+| ID | Feature | Where |
+|----|---------|-------|
+| `ai` | AI assistant with the user's own providers | `ai/` |
+| `ai.telegram_replacement` | AI in place of Telegram's editor and summaries | `ai/TelegramAiReplacement` |
+| `links.cleaner` | Tracking parameter removal with downloaded filter lists | `links/` (Kotlin) |
+| `math.currency` | Currency conversion in inline math | `math/CalcmulaCurrency` |
+| `pillstack.exchange_rates` | Exchange rates in Pill Stack | `pillstack/ExchangeRates` |
+| `player.online_lyrics` | Lyrics from online providers | `player/OnlineLyrics` |
+| `plugins` | Plugins and their runtime | `plugins/` |
+| `proxy.ping` | Proxy latency checks | `proxy/ProxyPingController` |
+| `speech.vosk` | Offline speech recognition with downloadable Vosk models | `speech/Vosk*` |
+| `updater` | Update checks and downloads | `updater/` |
+
+### Local features
+
+| ID | Feature | Where |
+|----|---------|-------|
+| `app_icons` | Alternative app icons | `appicons/` |
+| `backup.ayu_import` | Import from an AyuGram database | `backup/AyuDatabaseImport` |
+| `backup.local` | Local settings export and import, including `.extera` files | `backup/EtgBackup`; `tw/nekomimi/nekogram/helpers/SettingsBackupHelper` (from `java/`) |
+| `camera.camerax` | CameraX engine for round video messages | `camera/` |
+| `chats.cross_account_forward` | Forwarding between own accounts | `chats/CrossAccountForwardHelper` (Kotlin) |
+| `chats.translate_before_send` | Translating a message before sending | `components/TranslateBeforeSendWrapper` |
+| `chats.user_lookup` | Finding the owner of a sticker or emoji pack | `chats/UserLookup` |
+| `crash.reports` | Crash report dialog | `crash/` |
+| `feed` | Channel feed | `feed/` |
+| `ghost.own_last_seen` | Control over own last seen | `ghost/OwnLastSeen` |
+| `glyph` | Nothing Glyph effects | `glyph/` |
+| `holidays` | Holiday greeting sheets | `general/HolidaySheet` |
+| `icon_packs` | Icon packs | `icons/` |
+| `math.inline` | Inline math results | `math/InlineMathController` |
+| `nowplaying` | Now playing integration | `nowplaying/` |
+| `pillstack` | Pill Stack in search | `pillstack/` |
+| `player` | Material 3 music player | `player/` |
+| `privacy.bot_accounts` | Routing of bot starts between accounts | `privacy/` |
+| `speech.system_stt` | System speech recognition | `speech/SystemSttTranscriber` |
