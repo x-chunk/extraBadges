@@ -961,3 +961,196 @@ deleted).
   sync would create the data again right away.
 - The admin can do the same for a user on request, see
   [Admin API](#admin-api).
+
+## Admin API
+
+For the Orbit operator. Every endpoint is under `/v1/admin` and needs
+`Authorization: Bearer <ORBIT_ADMIN_TOKEN>`; anything else gets
+`401 unauthorized`. The token is compared in constant time. Failed attempts
+count against the `auth` rate limit group; authorized requests are not
+limited.
+
+The admin API ships with the server and the CLI, see [Versioning](#versioning).
+The reverse proxy may restrict `/v1/admin` to trusted addresses; the CLI talks
+to the local port by default.
+
+Changes to feature switches and client versions show up in `/v1/config` right
+away, with a new `ETag`.
+
+### Badges
+
+| Method | Path | Body | Success |
+|--------|------|------|---------|
+| GET | `/v1/admin/badges` | — | `200`, array of badges |
+| GET | `/v1/admin/badges/{user_id}` | — | `200`, badge |
+| POST | `/v1/admin/badges` | badge | `201`, badge, `Location` header. `409 conflict` if the user has one |
+| PUT | `/v1/admin/badges/{user_id}` | badge | `200`, badge. Creates or replaces |
+| PATCH | `/v1/admin/badges/{user_id}` | `emoji_id` and/or `description` | `200`, badge |
+| DELETE | `/v1/admin/badges/{user_id}` | — | `204` |
+
+A badge is `{"user_id": 123456789, "emoji_id": 5368324170671202286, "description": "Mauve developer"}`.
+`user_id` and `emoji_id` are positive. `description` is trimmed, may be
+empty and is at most 200 characters. In `PUT`, a `user_id` in the body must
+match the path. Unknown users get `404 not_found` from `GET`, `PATCH` and
+`DELETE`.
+
+```http
+PUT /v1/admin/badges/123456789
+Authorization: Bearer <ORBIT_ADMIN_TOKEN>
+Content-Type: application/json
+
+{"emoji_id": 5368324170671202286, "description": "Mauve developer"}
+
+200 OK
+{"user_id": 123456789, "emoji_id": 5368324170671202286, "description": "Mauve developer"}
+```
+
+### Feature switches
+
+| Method | Path | Body | Success |
+|--------|------|------|---------|
+| GET | `/v1/admin/features` | — | `200`, `{"features": {...}}` |
+| PUT | `/v1/admin/features/{feature_id}` | switch | `200`, switch |
+| DELETE | `/v1/admin/features/{feature_id}` | — | `204`. The feature is on again for everyone |
+
+A switch is the entry from `/v1/config` plus an admin-only `note`:
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `enabled` | boolean, required | |
+| `min_version_code` | integer, optional | |
+| `max_version_code` | integer, optional | Not below `min_version_code` |
+| `note` | string, optional | Why it was switched, at most 500 characters. Never sent to clients |
+
+`feature_id` must match the ID rule in [Feature IDs](#feature-ids). The server
+does not check it against the registry; the CLI warns about IDs that are not
+in it.
+
+```http
+PUT /v1/admin/features/player.online_lyrics
+Authorization: Bearer <ORBIT_ADMIN_TOKEN>
+Content-Type: application/json
+
+{"enabled": false, "max_version_code": 10201, "note": "lrclib changed its API"}
+
+200 OK
+{"enabled": false, "max_version_code": 10201, "note": "lrclib changed its API"}
+```
+
+### Client versions
+
+| Method | Path | Body | Success |
+|--------|------|------|---------|
+| GET | `/v1/admin/client-versions` | — | `200`, `client_versions` as in `/v1/config` |
+| PUT | `/v1/admin/client-versions` | `client_versions` | `200`, the saved value |
+
+`PUT` replaces the whole object: an omitted or `null` `recommended` or
+`minimum` removes that threshold. `release_url` is required and must be an
+`https` URL. A `minimum` above `recommended` gets `400 invalid_request`.
+
+```http
+PUT /v1/admin/client-versions
+Authorization: Bearer <ORBIT_ADMIN_TOKEN>
+Content-Type: application/json
+
+{
+  "recommended": {"version_code": 10205, "version_name": "1.0.2"},
+  "minimum": {"version_code": 10200, "version_name": "1.0.0"},
+  "release_url": "https://github.com/x-mauve/mauve4A/releases/latest"
+}
+
+200 OK
+{
+  "recommended": {"version_code": 10205, "version_name": "1.0.2"},
+  "minimum": {"version_code": 10200, "version_name": "1.0.0"},
+  "release_url": "https://github.com/x-mauve/mauve4A/releases/latest"
+}
+```
+
+### Users
+
+| Method | Path | Success |
+|--------|------|---------|
+| GET | `/v1/admin/users/{user_id}` | `200`, what each module holds about the user |
+| DELETE | `/v1/admin/users/{user_id}` | `204`. The same as [`DELETE /v1/me`](#delete-v1me) for that user |
+
+```http
+GET /v1/admin/users/123456789
+Authorization: Bearer <ORBIT_ADMIN_TOKEN>
+
+200 OK
+{
+  "user_id": 123456789,
+  "tokens": {"live": 2},
+  "badge": {"emoji_id": 5368324170671202286, "description": "Mauve developer"},
+  "client": {"last_seen": "2026-12-21T08:00:00Z", "hidden": false, "visible": true},
+  "backup": {"revision": 7, "updated_at": "2026-12-21T09:41:05Z", "data_bytes": 18234, "encryption_scheme": "none"}
+}
+```
+
+Modules with nothing about the user give `null`. A user Orbit knows nothing
+about still gets `200` with all `null` and `"live": 0`.
+
+### Stats
+
+`GET /v1/admin/stats` gives totals, with no per-user data:
+
+```http
+GET /v1/admin/stats
+Authorization: Bearer <ORBIT_ADMIN_TOKEN>
+
+200 OK
+{
+  "users_with_live_tokens": 1834,
+  "visible_client_marks": 1210,
+  "badges": 37,
+  "backups": 902,
+  "backup_data_bytes": 17321554
+}
+```
+
+## Admin CLI
+
+The `orbit` binary runs the server (`orbit serve`) and the admin client
+(`orbit admin`). Each admin command is one call to the admin API above.
+
+| Setting | Flag | Env | Default |
+|---------|------|-----|---------|
+| Server URL | `--url` | `ORBIT_ADMIN_URL` | `http://127.0.0.1:8080` |
+| Admin token | — | `ORBIT_ADMIN_TOKEN` | required |
+| Raw JSON output | `--json` | — | off: tables |
+
+The token is read only from the environment, so it does not end up in shell
+history or in the process list.
+
+| Command | Endpoint |
+|---------|----------|
+| `orbit admin badges list` | `GET /v1/admin/badges` |
+| `orbit admin badges get <user_id>` | `GET /v1/admin/badges/{user_id}` |
+| `orbit admin badges set <user_id> --emoji <emoji_id> [--description <text>]` | `PUT /v1/admin/badges/{user_id}` |
+| `orbit admin badges delete <user_id>` | `DELETE /v1/admin/badges/{user_id}` |
+| `orbit admin features list` | `GET /v1/admin/features` |
+| `orbit admin features disable <feature_id> [--min-version-code N] [--max-version-code N] [--note <text>]` | `PUT /v1/admin/features/{feature_id}` with `enabled: false` |
+| `orbit admin features enable <feature_id>` | `DELETE /v1/admin/features/{feature_id}` |
+| `orbit admin versions show` | `GET /v1/admin/client-versions` |
+| `orbit admin versions set [--recommended <code>:<name>] [--minimum <code>:<name>] --release-url <url>` | `PUT /v1/admin/client-versions` |
+| `orbit admin users show <user_id>` | `GET /v1/admin/users/{user_id}` |
+| `orbit admin users delete <user_id> [--yes]` | `DELETE /v1/admin/users/{user_id}`, asks first unless `--yes` |
+| `orbit admin stats` | `GET /v1/admin/stats` |
+
+Exit codes: `0` success, `1` the server returned an error (its `code` and
+`message` go to stderr), `2` bad usage, `3` the server could not be reached.
+
+```console
+$ orbit admin features disable player.online_lyrics --max-version-code 10201 --note "lrclib changed its API"
+player.online_lyrics  off  versions ≤ 10201  lrclib changed its API
+
+$ orbit admin versions set --recommended 10205:1.0.2 --minimum 10200:1.0.0 \
+    --release-url https://github.com/x-mauve/mauve4A/releases/latest
+recommended  1.0.2 (10205)
+minimum      1.0.0 (10200)
+release_url  https://github.com/x-mauve/mauve4A/releases/latest
+```
+
+Admin commands in the Telegram bot are an idea for later, and a web panel may
+follow 1.0 if needed. Both would use this same admin API.
