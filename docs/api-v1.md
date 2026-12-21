@@ -201,3 +201,115 @@ The backup cap is also published in `/v1/config` as
   profiles the caller is viewing.
 - Per-request logs hold the method, the path pattern (not the raw path), the
   status, the duration, the request ID and, for `user` endpoints, the user ID.
+
+## Login and tokens
+
+A client proves that it controls a Telegram account with Mini App `initData`
+signed by `@MauveOrbitBot` and gets an Orbit token for that account in return.
+Every `user` endpoint takes the token, and modules receive the verified user ID
+from the core. No module checks `initData` itself.
+
+### Getting `initData`
+
+The Mini App is never opened. For each logged-in account the client:
+
+1. resolves `MAUVE_ORBIT_BOT` (`MauveOrbitBot`) to a bot user;
+2. calls `messages.requestMainWebView` with `platform = "android"`;
+3. takes `tgWebAppData` from the fragment of the returned URL and URL-decodes
+   it once. The result is the `init_data` string.
+
+### Tokens
+
+- A token is an opaque string: `orb_` followed by 43 base64url characters
+  (32 random bytes). Clients store it as is and never parse it.
+- The server stores only the SHA-256 hash of each token.
+- A token lives 30 days (`ORBIT_TOKEN_TTL`, default `720h`). It is not extended
+  by use; a client renews it by logging in again.
+- A token belongs to one Telegram account. A client with several accounts holds
+  one token per account and uses the token of the account the action is for.
+- A user has at most 20 live tokens. A new login beyond that revokes the oldest.
+- There are no JWTs and no refresh tokens.
+
+### `POST /v1/auth/login`
+
+| Auth | Rate limit | Body cap |
+|------|------------|----------|
+| `none`, or `user` when renewing | `auth` | 64 KiB |
+
+Request:
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `init_data` | string, required | Signed by `@MauveOrbitBot`, `auth_date` no older than `ORBIT_INITDATA_MAX_AGE` (default `24h`) and at most 1 minute in the future |
+
+When the request also carries `Authorization: Bearer <old token>` and that
+token is live and belongs to the same user, the server revokes it in the same
+transaction that issues the new one. An old token that is unknown, expired or
+belongs to another user is ignored, not an error.
+
+Response `200`:
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `token` | string | The new token |
+| `user_id` | integer | The Telegram user ID from `init_data` |
+| `expires_at` | time | When the token stops working |
+
+Logging in has no side effects in modules: it does not set the client mark and
+does not touch the backup.
+
+```http
+POST /v1/auth/login
+Content-Type: application/json
+
+{"init_data": "query_id=AAH...&user=%7B%22id%22%3A123456789%7D&auth_date=1766311200&hash=9f2c..."}
+
+200 OK
+{
+  "token": "orb_q3Nf0x6r2CwYb8sT1kZpVhLmEaDgJuIoQyRzXc4tW5e",
+  "user_id": 123456789,
+  "expires_at": "2027-01-20T10:00:00Z"
+}
+```
+
+```http
+POST /v1/auth/login
+Content-Type: application/json
+
+{"init_data": "user=%7B%22id%22%3A123456789%7D&auth_date=1766000000&hash=00"}
+
+401 Unauthorized
+{"error": {"code": "invalid_init_data", "message": "init data has a bad signature or is too old"}}
+```
+
+Errors: `400 invalid_request` (no `init_data`), `401 invalid_init_data`,
+`413 payload_too_large`, `429 rate_limited`.
+
+### `DELETE /v1/auth/session`
+
+| Auth | Rate limit |
+|------|------------|
+| `user` | `user` |
+
+Revokes the token used for this request. Mauve calls it when the user logs out
+of a Telegram account, then forgets the token. No body.
+
+```http
+DELETE /v1/auth/session
+Authorization: Bearer orb_q3Nf0x6r2CwYb8sT1kZpVhLmEaDgJuIoQyRzXc4tW5e
+
+204 No Content
+```
+
+Errors: `401 unauthorized` when the token is already dead. Clients treat it as
+success.
+
+### Client token lifecycle
+
+- Log in for an account the first time an Orbit feature needs a token for it,
+  not at app start for every account.
+- Renew when less than 7 days are left, sending the old token as described
+  above, and after any `401 unauthorized`.
+- Keep tokens in app-private storage, never in the settings backup.
+- On logout from an account, call `DELETE /v1/auth/session` and delete the
+  token, even if the call fails.
