@@ -655,3 +655,259 @@ Errors for both: `401 unauthorized`, `429 rate_limited`,
 - When the user turns the setting off, `DELETE` right away for every account
   that had the mark, and retry until it succeeds.
 - When `orbit.client_mark` is switched off, send nothing and show no marks.
+
+## Backup
+
+Module `backup`. One cloud copy of Mauve settings per Telegram account. The
+server stores an envelope with an opaque `data` blob and never reads the
+settings inside. It replaces the backup through the `exteralesscloudbot` Mini
+App storage, which is not migrated.
+
+### Which account holds the backup
+
+- A device backs up to one "backup account" and uses that account's token for
+  every backup call.
+- By default it is the first account that logged in on the device. The user can
+  pick another one in the backup screen.
+- If the backup account logs out, the device switches to the first remaining
+  account and shows the change in the backup screen.
+- The same Telegram account on several devices shares one backup.
+
+### Envelope
+
+The body of `PUT /v1/backup` and the `envelope` in `GET /v1/backup`:
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `envelope_version` | integer, required | `1`. A new layout of this object needs a new value |
+| `written_by` | version, required | The Mauve version that wrote this copy, for example `{"version_code": 10200, "version_name": "1.0.0"}` |
+| `encryption` | object, required | How `data` is protected, at most 2 KiB as sent |
+| `encryption.scheme` | string, required | `none` in 1.0. Matches `^[a-z0-9][a-z0-9-]*$` |
+| `data` | string, required | Standard base64 with padding. At most `modules.backup.max_data_bytes` once decoded |
+
+The server checks the shape above and stores `encryption` exactly as sent,
+with all its other fields. Any scheme name is accepted. That way encrypted
+backups in Mauve 1.1 need no server change.
+
+Reserved for 1.1, the shape of an encrypted envelope. The exact scheme name,
+algorithms and parameters are decided in 1.1; this example only shows that the
+KDF parameters, the salt and the nonce travel in the clear in `encryption`:
+
+```json
+{
+  "envelope_version": 1,
+  "written_by": {"version_code": 10300, "version_name": "1.1.0"},
+  "encryption": {
+    "scheme": "argon2id-xchacha20poly1305",
+    "kdf": {"salt": "3q2+7w8mQk2l1n2b3V4x5A==", "memory_kib": 65536, "iterations": 3, "parallelism": 1},
+    "nonce": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYX"
+  },
+  "data": "..."
+}
+```
+
+A client that meets a scheme it does not know neither restores nor
+overwrites that backup. It tells the user that the backup was made by a newer
+Mauve and asks them to update.
+
+### Settings inside `data`
+
+With scheme `none`, `data` is gzip-compressed UTF-8 JSON. With another scheme
+it is that same gzip-compressed JSON, encrypted.
+
+```json
+{
+  "schema_version": 1,
+  "settings": {
+    "OEShowClientMark": true,
+    "OEShowExtraBadges": true
+  }
+}
+```
+
+| Field | Notes |
+|-------|-------|
+| `schema_version` | Version of the settings schema. Grows when a client migration is needed |
+| `settings` | Flat map from a stable setting key to a JSON value |
+
+So that new settings never break older clients or other devices:
+
+1. **Unknown keys are ignored on restore.** Known keys that are missing take
+   their default value.
+2. **Unknown keys are not lost.** Before uploading, a client keeps every key of
+   the cloud copy that it does not know. Mauve 1.1 must not erase settings
+   written by Mauve 1.3 on another device.
+3. **Keys are never renamed and never change type.** A change means a new key
+   and a client migration keyed on `schema_version`.
+
+Never put these into a backup: Orbit tokens, Telegram session data, passwords,
+and API keys of AI and other providers. From Mauve 1.1, API keys may be
+included only when the backup is encrypted.
+
+### Backup metadata
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `revision` | integer | Grows by one with every successful `PUT`. Also sent as `ETag: "<revision>"` |
+| `updated_at` | time | Time of the last `PUT` |
+| `data_bytes` | integer | Size of decoded `data` |
+| `envelope_version` | integer | From the envelope |
+| `encryption_scheme` | string | `encryption.scheme` from the envelope |
+| `written_by` | version | From the envelope |
+
+### `GET /v1/backup/meta`
+
+| Auth | Rate limit |
+|------|------------|
+| `user` | `user` |
+
+Metadata only, for the backup screen and to decide whether to restore.
+
+```http
+GET /v1/backup/meta
+Authorization: Bearer orb_q3Nf0x6r2CwYb8sT1kZpVhLmEaDgJuIoQyRzXc4tW5e
+
+200 OK
+ETag: "7"
+{
+  "revision": 7,
+  "updated_at": "2026-12-21T09:41:05Z",
+  "data_bytes": 18234,
+  "envelope_version": 1,
+  "encryption_scheme": "none",
+  "written_by": {"version_code": 10200, "version_name": "1.0.0"}
+}
+```
+
+Errors: `401 unauthorized`, `404 not_found` when there is no backup,
+`429 rate_limited`, `503 module_disabled`.
+
+### `GET /v1/backup`
+
+| Auth | Rate limit |
+|------|------------|
+| `user` | `user` |
+
+The metadata and the envelope. With `If-None-Match: "<revision>"` matching the
+current revision the answer is `304 Not Modified` with no body.
+
+```http
+GET /v1/backup
+Authorization: Bearer orb_q3Nf0x6r2CwYb8sT1kZpVhLmEaDgJuIoQyRzXc4tW5e
+
+200 OK
+ETag: "7"
+{
+  "revision": 7,
+  "updated_at": "2026-12-21T09:41:05Z",
+  "data_bytes": 92,
+  "envelope_version": 1,
+  "encryption_scheme": "none",
+  "written_by": {"version_code": 10200, "version_name": "1.0.0"},
+  "envelope": {
+    "envelope_version": 1,
+    "written_by": {"version_code": 10200, "version_name": "1.0.0"},
+    "encryption": {"scheme": "none"},
+    "data": "H4sIAAAAAAAC/6tWKk7OSM1NjC9LLSrOzM9TsjLUUSpOLSnJzEsvVrKqVvJ3Dc7IL3fOyUzNK/FNLMpWsiopKk3VgYq7VpQUJTolpqSnFkMkamsBkuk4clIAAAA="
+  }
+}
+```
+
+Errors: `401 unauthorized`, `404 not_found`, `429 rate_limited`,
+`503 module_disabled`.
+
+### `PUT /v1/backup`
+
+| Auth | Rate limit | Body cap |
+|------|------------|----------|
+| `user` | `backup_write` | 1 MiB |
+
+Replaces the backup with the envelope in the body. Every write is conditional,
+so two devices cannot silently overwrite each other:
+
+| Header | Meaning |
+|--------|---------|
+| `If-Match: "<revision>"` | Replace only if the current revision is this one |
+| `If-None-Match: *` | Create only if there is no backup yet |
+
+A write without either header gets `428 precondition_required`. A write whose
+condition fails gets `412 revision_mismatch`. On success the answer is `200`
+with the new metadata.
+
+```http
+PUT /v1/backup
+Authorization: Bearer orb_q3Nf0x6r2CwYb8sT1kZpVhLmEaDgJuIoQyRzXc4tW5e
+If-Match: "7"
+Content-Type: application/json
+
+{
+  "envelope_version": 1,
+  "written_by": {"version_code": 10200, "version_name": "1.0.0"},
+  "encryption": {"scheme": "none"},
+  "data": "H4sIAAAAAAAC/6tWKk7OSM1NjC9LLSrOzM9TsjLUUSpOLSnJzEsvVrKqVvJ3Dc7IL3fOyUzNK/FNLMpWsiopKk3VgYq7VpQUJTolpqSnFkMkamsBkuk4clIAAAA="
+}
+
+200 OK
+ETag: "8"
+{
+  "revision": 8,
+  "updated_at": "2026-12-21T10:02:13Z",
+  "data_bytes": 92,
+  "envelope_version": 1,
+  "encryption_scheme": "none",
+  "written_by": {"version_code": 10200, "version_name": "1.0.0"}
+}
+```
+
+```http
+PUT /v1/backup
+Authorization: Bearer orb_q3Nf0x6r2CwYb8sT1kZpVhLmEaDgJuIoQyRzXc4tW5e
+If-Match: "6"
+Content-Type: application/json
+
+{"envelope_version": 1, "written_by": {"version_code": 10200, "version_name": "1.0.0"}, "encryption": {"scheme": "none"}, "data": "..."}
+
+412 Precondition Failed
+ETag: "7"
+{"error": {"code": "revision_mismatch", "message": "backup revision is 7"}}
+```
+
+Errors: `400 invalid_request` (bad shape, `envelope_version` other than 1, bad
+scheme name, bad base64), `401 unauthorized`, `412 revision_mismatch`,
+`413 payload_too_large`, `415 unsupported_media_type`,
+`428 precondition_required`, `429 rate_limited`, `503 module_disabled`.
+
+### `DELETE /v1/backup`
+
+| Auth | Rate limit |
+|------|------------|
+| `user` | `user` |
+
+Deletes the user's backup. Idempotent: `204` also when there was none.
+
+```http
+DELETE /v1/backup
+Authorization: Bearer orb_q3Nf0x6r2CwYb8sT1kZpVhLmEaDgJuIoQyRzXc4tW5e
+
+204 No Content
+```
+
+Errors: `401 unauthorized`, `429 rate_limited`, `503 module_disabled`.
+
+### Client sync rules
+
+- **Turning backup on.** Read the metadata. If a backup exists, offer to
+  restore it. If there is none, upload the local settings with
+  `If-None-Match: *`. If the user declines the restore, upload the local
+  settings as described in the next point, so the cloud copy's unknown keys
+  survive.
+- **Uploading.** Wait until settings have been unchanged for 60 seconds. Then
+  fetch the current backup (`If-None-Match` with the last known revision),
+  merge (keys from the cloud copy that this client does not know, plus every
+  key this client knows from local settings) and `PUT` with
+  `If-Match: "<revision>"`. On `412` repeat, at most 3 times in a row.
+- **Restoring.** Apply known keys, keep defaults for missing ones, and keep the
+  cloud copy's revision as the base of the next upload.
+- **Switched off.** When `orbit.backup` is switched off or the module is
+  absent from the config, stop syncing and hide the backup screen; local
+  settings stay as they are.
