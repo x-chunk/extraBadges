@@ -160,7 +160,7 @@ the same group share a bucket.
 | Group | Keyed by | Default | Used by |
 |-------|----------|---------|---------|
 | `public` | client IP | 5 per second, burst 30 | `GET /v1/config`, `POST /v1/lookup` |
-| `auth` | client IP | 1 per 10 seconds, burst 5 | `POST /v1/auth/login`, failed admin authorization |
+| `auth` | client IP | 1 per 10 seconds, burst 5 | `POST /v1/auth/login`, `DELETE /v1/me`, failed admin authorization |
 | `user` | user ID | 2 per second, burst 20 | every `user` endpoint except backup writes |
 | `backup_write` | user ID | 30 per hour, burst 5 | `PUT /v1/backup` |
 
@@ -911,3 +911,53 @@ Errors: `401 unauthorized`, `429 rate_limited`, `503 module_disabled`.
 - **Switched off.** When `orbit.backup` is switched off or the module is
   absent from the config, stop syncing and hide the backup screen; local
   settings stay as they are.
+
+## Deleting user data
+
+Every module implements "delete everything about this user" as part of the
+module interface. One endpoint runs it across all modules, and a button in
+Mauve calls it.
+
+### `DELETE /v1/me`
+
+| Auth | Rate limit |
+|------|------------|
+| `user` | `auth` |
+
+Deletes everything Orbit holds about the token's user, in one transaction:
+
+| Module | What goes |
+|--------|-----------|
+| core | Every token of the user, on every device, including the one used for this request |
+| `badges` | The user's badge |
+| `clients` | The user's client mark record |
+| `backup` | The user's backup |
+
+Modules added later join this list through the same interface, without a
+contract change. Rate limit state and request logs, which hold no data beyond
+the user ID and expire on their own, are not part of it.
+
+No body. Idempotent in effect: after a success the token is dead, so a repeat
+gets `401 unauthorized`.
+
+```http
+DELETE /v1/me
+Authorization: Bearer orb_q3Nf0x6r2CwYb8sT1kZpVhLmEaDgJuIoQyRzXc4tW5e
+
+204 No Content
+```
+
+Errors: `401 unauthorized`, `429 rate_limited`, `500 internal` (nothing is
+deleted).
+
+### Client rules
+
+- The button acts on one account; the screen says which. A user with several
+  accounts deletes each one separately.
+- Ask for confirmation first and say that the badge, the client mark and the
+  cloud backup are gone for good.
+- After `204`, forget the account's token, turn off "show client mark" for that
+  account, and turn off backup if it was the backup account. Otherwise the next
+  sync would create the data again right away.
+- The admin can do the same for a user on request, see
+  [Admin API](#admin-api).
