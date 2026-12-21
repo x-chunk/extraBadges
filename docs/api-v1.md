@@ -572,3 +572,86 @@ Errors: `400 invalid_request`, `413 payload_too_large`, `429 rate_limited`,
   their own ID.
 - When `orbit.badges` or `orbit.client_mark` is switched off, ignore that
   field. When both are off, do not call lookup at all.
+
+## Badges
+
+Module `badges`. A badge is a custom emoji shown to the right of a user's name,
+with an optional description shown when it is tapped. Badges are granted only
+by the admin, see [Admin API](#admin-api). The module has no `user`
+endpoints.
+
+### Lookup field `badge`
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `emoji_id` | integer | Custom emoji document ID |
+| `description` | string | May be empty: then the client shows no description |
+
+```json
+{"badge": {"emoji_id": 5368324170671202286, "description": "Mauve developer"}}
+```
+
+## Client mark
+
+Module `clients`. The client mark tells other Mauve users that a person runs
+Mauve. It is opt-in per user: Mauve sends it only while the "show client mark"
+setting is on, separately for each account.
+
+The mark's emoji and text are the same for everyone and come from
+`modules.clients.mark` in `/v1/config`
+(`ORBIT_CLIENTS_MARK_EMOJI_ID`, `ORBIT_CLIENTS_MARK_TEXT`).
+
+A mark is visible while it is not hidden and was renewed within
+`ORBIT_CLIENTS_TTL` (default `720h`). An account that stops renewing, for
+example because Mauve was uninstalled, loses the mark by itself.
+
+### Lookup field `client`
+
+An empty object. Its presence means the user shows the client mark. Future
+fields are additive.
+
+```json
+{"client": {}}
+```
+
+### `PUT /v1/clients/me`
+
+| Auth | Rate limit |
+|------|------------|
+| `user` | `user` |
+
+Shows the mark for the token's user and renews it. No body. Idempotent.
+
+```http
+PUT /v1/clients/me
+Authorization: Bearer orb_q3Nf0x6r2CwYb8sT1kZpVhLmEaDgJuIoQyRzXc4tW5e
+
+204 No Content
+```
+
+### `DELETE /v1/clients/me`
+
+| Auth | Rate limit |
+|------|------------|
+| `user` | `user` |
+
+Hides the mark for the token's user until the next `PUT`. No body.
+Idempotent: hiding a user who never had a mark also returns `204`.
+
+```http
+DELETE /v1/clients/me
+Authorization: Bearer orb_q3Nf0x6r2CwYb8sT1kZpVhLmEaDgJuIoQyRzXc4tW5e
+
+204 No Content
+```
+
+Errors for both: `401 unauthorized`, `429 rate_limited`,
+`503 module_disabled`.
+
+### Client rules
+
+- While the setting is on, `PUT` once per 24 hours per account, and right
+  away when the user turns the setting on.
+- When the user turns the setting off, `DELETE` right away for every account
+  that had the mark, and retry until it succeeds.
+- When `orbit.client_mark` is switched off, send nothing and show no marks.
