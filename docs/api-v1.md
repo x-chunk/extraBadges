@@ -313,3 +313,115 @@ success.
 - Keep tokens in app-private storage, never in the settings backup.
 - On logout from an account, call `DELETE /v1/auth/session` and delete the
   token, even if the call fails.
+
+## Config
+
+### `GET /v1/config`
+
+| Auth | Rate limit |
+|------|------------|
+| `none` | `public` |
+
+The client's view of the server: which modules are on and their settings,
+which client features are switched off, and which client versions are still
+supported. The response is the same for every caller.
+
+Response `200`:
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `modules` | object | One entry per enabled module, keyed by module ID. A module that is absent is off |
+| `modules.<id>.version` | integer | Version of the module's API. Starts at 1 and grows only with additive changes |
+| `features` | object | Overrides of client features, keyed by [feature ID](#feature-ids). A feature that is absent is on |
+| `features.<id>.enabled` | boolean | `false` switches the feature off |
+| `features.<id>.min_version_code` | integer, optional | The override applies only to clients with `version_code` at or above this |
+| `features.<id>.max_version_code` | integer, optional | The override applies only to clients with `version_code` at or below this |
+| `client_versions.recommended` | version, optional | Older clients are asked to update |
+| `client_versions.minimum` | version, optional | Older clients lose Orbit features until they update |
+| `client_versions.release_url` | string | Where the update prompt sends the user |
+| `refresh_interval_seconds` | integer | How often a running client fetches the config again |
+| `lookup.max_ids` | integer | Most IDs per lookup |
+| `lookup.cache_ttl_seconds` | integer | How long a client may reuse a lookup result |
+
+A version is `{"version_code": 10200, "version_name": "1.0.0"}`.
+
+Module settings in v1:
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `modules.clients.mark.emoji_id` | integer, optional | Custom emoji shown as the client mark |
+| `modules.clients.mark.text` | string | Text of the client mark sheet |
+| `modules.backup.max_data_bytes` | integer | Cap on decoded backup `data` |
+
+The response has `ETag` and `Cache-Control: public, max-age=300`. Clients send
+`If-None-Match` and get `304 Not Modified` with no body when nothing changed.
+
+```http
+GET /v1/config
+If-None-Match: "c-41"
+
+200 OK
+ETag: "c-42"
+Cache-Control: public, max-age=300
+{
+  "modules": {
+    "badges": {"version": 1},
+    "clients": {
+      "version": 1,
+      "mark": {"emoji_id": 5368324170671202286, "text": "Mauve user"}
+    },
+    "backup": {
+      "version": 1,
+      "max_data_bytes": 524288
+    }
+  },
+  "features": {
+    "feed": {"enabled": false},
+    "player.online_lyrics": {"enabled": false, "max_version_code": 10201}
+  },
+  "client_versions": {
+    "recommended": {"version_code": 10205, "version_name": "1.0.2"},
+    "minimum": {"version_code": 10200, "version_name": "1.0.0"},
+    "release_url": "https://github.com/x-mauve/mauve4A/releases/latest"
+  },
+  "refresh_interval_seconds": 3600,
+  "lookup": {"max_ids": 100, "cache_ttl_seconds": 600}
+}
+```
+
+Errors: `429 rate_limited`, `500 internal`, `503 unavailable`.
+
+### Feature switches
+
+- A feature is off for a client when its entry has `enabled: false` and the
+  client's `version_code` is inside the optional `min_version_code` and
+  `max_version_code` bounds.
+- IDs are hierarchical. Switching off `player` switches off `player.online_lyrics` and every
+  other ID that starts with `player.`. A child entry cannot switch a feature back on
+  while its parent is off.
+- Switching a feature off hides it at its entry point: its settings, buttons
+  and background work. The user's settings for it are kept, so it comes back as
+  it was when the switch is lifted.
+- In 1.0 the client just hides the feature. A screen that explains why comes
+  later with an additive `reason` field.
+- Unknown IDs are ignored, so the server can list features of newer clients.
+
+### Client versions
+
+| Client `version_code` | Behavior |
+|-----------------------|----------|
+| below `minimum` | Every Orbit feature is off: no lookup, no client mark, no backup, no login. A banner that cannot be closed asks the user to update and links to `release_url`. Messaging and the rest of the app keep working |
+| below `recommended`, at or above `minimum` | A dialog asks the user to update and links to `release_url`. It can be closed and is shown again only when `recommended` changes |
+| at or above `recommended` | Nothing |
+
+`minimum` is never above `recommended`; the admin API rejects such a pair.
+
+### When Orbit cannot be reached
+
+- The client keeps the last config it received, with the time it got it.
+- Without a fresh response it uses that cached config, however old.
+- With no cached config at all it treats every feature as on, enforces no
+  version threshold and treats every module as off until Orbit answers.
+- The client fetches the config at app start and then every
+  `refresh_interval_seconds` while running. Failures follow the retry rules in
+  [Rate limits](#rate-limits).
