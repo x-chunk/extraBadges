@@ -494,3 +494,81 @@ as of `034af7bc`.
 | `player` | Material 3 music player | `player/` |
 | `privacy.bot_accounts` | Routing of bot starts between accounts | `privacy/` |
 | `speech.system_stt` | System speech recognition | `speech/SystemSttTranscriber` |
+
+## Lookup
+
+### `POST /v1/lookup`
+
+| Auth | Rate limit | Body cap |
+|------|------------|----------|
+| `none` | `public` | 64 KiB |
+
+One batched request for everything Orbit knows about the users a client is
+showing: chat lists, profiles, messages, members. Each module adds its own
+field to a user, so a new module adds data without a new request.
+
+There is no token on purpose: a lookup must not tie a viewer to the profiles
+they view. The server does not log, count or store the IDs (see
+[Logging and privacy](#logging-and-privacy)).
+
+Request:
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `ids` | array of integers, required | Telegram user IDs, at most `lookup.max_ids` (100). Duplicates and non-positive IDs are dropped |
+
+Response `200`:
+
+| Field | Type | Notes |
+|-------|------|-------|
+| `users` | object | Keyed by user ID. A user with nothing to show is left out |
+| `users.<id>.<field>` | object | One field per module that has data for the user, see [Badges](#badges) and [Client mark](#client-mark) |
+
+Clients ignore fields they do not know. A module that is off in `/v1/config`
+adds no field.
+
+```http
+POST /v1/lookup
+Content-Type: application/json
+
+{"ids": [123456789, 222, 333]}
+
+200 OK
+{
+  "users": {
+    "123456789": {
+      "badge": {"emoji_id": 5368324170671202286, "description": "Mauve developer"},
+      "client": {}
+    },
+    "222": {
+      "client": {}
+    }
+  }
+}
+```
+
+A request with 101 IDs:
+
+```http
+POST /v1/lookup
+Content-Type: application/json
+
+{"ids": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101]}
+
+400 Bad Request
+{"error": {"code": "invalid_request", "message": "ids: too many ids, max 100"}}
+```
+
+Errors: `400 invalid_request`, `413 payload_too_large`, `429 rate_limited`,
+`500 internal`, `503 unavailable`.
+
+### Client rules
+
+- Batch IDs: collect the users that appear on screen and send them together,
+  up to `lookup.max_ids` per request.
+- Cache each result, including "nothing to show", for
+  `lookup.cache_ttl_seconds`. Do not ask about the same user again sooner.
+- After the user changes their own client mark, drop the cached entry for
+  their own ID.
+- When `orbit.badges` or `orbit.client_mark` is switched off, ignore that
+  field. When both are off, do not call lookup at all.
