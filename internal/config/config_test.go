@@ -1,6 +1,7 @@
 package config
 
 import (
+	"slices"
 	"testing"
 	"time"
 )
@@ -103,5 +104,14 @@ func TestTrustedProxies(t *testing.T) {
 	t.Setenv("ORBIT_TRUSTED_PROXIES", "nope")
 	if _, err := Load(); err == nil {
 		t.Fatal("want error for invalid prefix")
+	}
+}
+
+func TestDisabledModules(t *testing.T) {
+	setRequired(t)
+	t.Setenv("ORBIT_DISABLED_MODULES", "badges, clients,")
+	cfg, err := Load()
+	if err != nil || !slices.Equal(cfg.DisabledModules, []string{"badges", "clients"}) {
+		t.Fatalf("disabled = %q, %v", cfg.DisabledModules, err)
 	}
 }

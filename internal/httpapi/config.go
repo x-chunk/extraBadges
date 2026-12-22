@@ -47,11 +47,11 @@ func (s *server) config(w http.ResponseWriter, r *http.Request) error {
 	resp := configResponse{
 		ClientVersions:         versions,
 		Features:               features,
-		Modules:                make(map[string]any, len(s.Modules)),
+		Modules:                make(map[string]any),
 		RefreshIntervalSeconds: configRefreshSeconds,
 		Lookup:                 lookupConfig{MaxIDs: maxLookupIDs, CacheTTLSeconds: lookupCacheTTLSeconds},
 	}
-	for _, m := range s.Modules {
+	for _, m := range s.enabled() {
 		entry := map[string]any{"version": m.Version()}
 		maps.Copy(entry, m.Config())
 		resp.Modules[m.ID()] = entry

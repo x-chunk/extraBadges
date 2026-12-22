@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/netip"
+	"slices"
 	"time"
 
 	"go.mauve.xchunk.org/orbit/internal/auth"
@@ -20,8 +21,11 @@ import (
 
 // Deps holds everything the core needs.
 type Deps struct {
-	DB         *sql.DB
-	Modules    []module.Module
+	DB      *sql.DB
+	Modules []module.Module
+	// Disabled lists the IDs of modules that are off for clients. Their data
+	// stays, and the admin can still manage it.
+	Disabled   []string
 	Log        *slog.Logger
 	AdminToken string
 	// VerifyInitData returns the user ID vouched for by Telegram initData.
@@ -48,6 +52,11 @@ type server struct {
 func New(ctx context.Context, d Deps) (http.Handler, error) {
 	if d.Now == nil {
 		d.Now = time.Now
+	}
+	for _, id := range d.Disabled {
+		if !slices.ContainsFunc(d.Modules, func(m module.Module) bool { return m.ID() == id }) {
+			return nil, fmt.Errorf("cannot disable unknown module %q", id)
+		}
 	}
 	for _, m := range d.Modules {
 		if err := db.Migrate(ctx, d.DB, m.ID(), m.Migrations()); err != nil {
@@ -99,6 +108,9 @@ func (s *server) routes() (http.Handler, error) {
 			case module.Admin:
 				handle(r.Pattern, s.admin(r.Handler))
 			case module.User:
+				if slices.Contains(s.Disabled, m.ID()) {
+					r.Handler = moduleDisabled
+				}
 				handle(r.Pattern, s.user(r.Handler))
 			default:
 				return nil, fmt.Errorf("module %s: route %q has no access rule", m.ID(), r.Pattern)
@@ -109,6 +121,15 @@ func (s *server) routes() (http.Handler, error) {
 }
 
 func unknownEndpoint(http.ResponseWriter, *http.Request) error { return httpx.UnknownEndpoint() }
+
+func moduleDisabled(http.ResponseWriter, *http.Request) error { return httpx.ModuleDisabled() }
+
+// enabled returns the modules that clients may use.
+func (s *server) enabled() []module.Module {
+	return slices.DeleteFunc(slices.Clone(s.Modules), func(m module.Module) bool {
+		return slices.Contains(s.Disabled, m.ID())
+	})
+}
 
 func health(w http.ResponseWriter, _ *http.Request) error {
 	return httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})

@@ -62,6 +62,7 @@ func run(log *slog.Logger) error {
 				Mark: clients.Mark{EmojiID: cfg.MarkEmojiID, Text: cfg.MarkText},
 			}),
 		},
+		Disabled:   cfg.DisabledModules,
 		Log:        log,
 		AdminToken: cfg.AdminToken,
 		VerifyInitData: func(raw string) (int64, error) {

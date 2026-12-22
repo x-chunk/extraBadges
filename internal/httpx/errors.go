@@ -55,6 +55,10 @@ func RateLimited() *Error {
 	return &Error{http.StatusTooManyRequests, "rate_limited", "too many requests"}
 }
 
+func ModuleDisabled() *Error {
+	return &Error{http.StatusServiceUnavailable, "module_disabled", "the module is turned off on this server"}
+}
+
 // HandlerFunc is an HTTP handler that reports failures by returning them.
 // An *Error goes to the client as is, anything else becomes a logged 500.
 type HandlerFunc func(w http.ResponseWriter, r *http.Request) error

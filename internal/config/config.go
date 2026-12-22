@@ -23,6 +23,7 @@ type Config struct {
 	MarkEmojiID     int64
 	MarkText        string
 	TrustedProxies  []netip.Prefix
+	DisabledModules []string
 }
 
 func Load() (Config, error) {
@@ -53,10 +54,7 @@ func Load() (Config, error) {
 		}
 	}
 	var trustedProxies []netip.Prefix
-	for _, v := range strings.Split(os.Getenv("ORBIT_TRUSTED_PROXIES"), ",") {
-		if v = strings.TrimSpace(v); v == "" {
-			continue
-		}
+	for _, v := range list("ORBIT_TRUSTED_PROXIES") {
 		p, err := netip.ParsePrefix(v)
 		if err != nil {
 			return Config{}, fmt.Errorf("ORBIT_TRUSTED_PROXIES: %w", err)
@@ -75,6 +73,7 @@ func Load() (Config, error) {
 		MarkEmojiID:     markEmojiID,
 		MarkText:        getenv("ORBIT_CLIENTS_MARK_TEXT", "Mauve user"),
 		TrustedProxies:  trustedProxies,
+		DisabledModules: list("ORBIT_DISABLED_MODULES"),
 	}, nil
 }
 
@@ -87,6 +86,17 @@ func duration(key, def string) (time.Duration, error) {
 		return 0, fmt.Errorf("%s must be positive", key)
 	}
 	return d, nil
+}
+
+// list splits a comma-separated variable, dropping empty items.
+func list(key string) []string {
+	var out []string
+	for v := range strings.SplitSeq(os.Getenv(key), ",") {
+		if v = strings.TrimSpace(v); v != "" {
+			out = append(out, v)
+		}
+	}
+	return out
 }
 
 func getenv(key, def string) string {

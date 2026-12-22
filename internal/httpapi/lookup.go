@@ -36,7 +36,7 @@ func (s *server) lookup(w http.ResponseWriter, r *http.Request) error {
 
 	users := make(map[int64]map[string]any)
 	if len(ids) > 0 {
-		for _, m := range s.Modules {
+		for _, m := range s.enabled() {
 			found, err := m.Lookup(r.Context(), ids)
 			if err != nil {
 				return err

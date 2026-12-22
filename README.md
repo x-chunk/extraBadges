@@ -25,6 +25,7 @@ ORBIT_ADMIN_TOKEN=... ORBIT_BOT_TOKEN=... go run ./cmd/orbit serve
 | `ORBIT_INITDATA_MAX_AGE` | `24h`             | максимальный возраст `auth_date` в `initData`        |
 | `ORBIT_CLIENTS_MARK_EMOJI_ID`    | —                 | значок метки клиента                                 |
 | `ORBIT_CLIENTS_MARK_TEXT`        | `Mauve user` | текст метки клиента                                  |
+| `ORBIT_DISABLED_MODULES` | — | id выключенных модулей через запятую, например `badges,clients` |
 | `ORBIT_TRUSTED_PROXIES`  | —                 | CIDR прокси через запятую, чьему `X-Real-IP` верить  |
 
 Схема SQLite мигрирует сама при старте, у каждого модуля своя версия схемы.
