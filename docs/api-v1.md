@@ -24,7 +24,7 @@ and settings. Modules in v1:
 | Module | Purpose |
 |--------|---------|
 | `badges` | Custom emoji badges next to user names, granted by the admin |
-| `clients` | The client mark: "this user runs Mauve", opt-in |
+| `clients` | The client mark: "this user runs Mauve", on unless the user turns it off |
 | `backup` | Cloud backup of Mauve settings |
 
 ### No compatibility with 0.x
@@ -597,8 +597,8 @@ endpoints.
 ## Client mark
 
 Module `clients`. The client mark tells other Mauve users that a person runs
-Mauve. It is opt-in per user: Mauve sends it only while the "show client mark"
-setting is on, separately for each account.
+Mauve. The "show client mark" setting is on by default and the user can turn it
+off. Mauve sends the mark only while it is on, separately for each account.
 
 The mark's emoji and text are the same for everyone and come from
 `modules.clients.mark` in `/v1/config`
