@@ -16,6 +16,7 @@ import (
 	"go.mauve.xchunk.org/orbit/internal/db"
 	"go.mauve.xchunk.org/orbit/internal/httpapi"
 	"go.mauve.xchunk.org/orbit/internal/module"
+	"go.mauve.xchunk.org/orbit/internal/modules/backup"
 	"go.mauve.xchunk.org/orbit/internal/modules/badges"
 	"go.mauve.xchunk.org/orbit/internal/modules/clients"
 	"go.mauve.xchunk.org/orbit/internal/ratelimit"
@@ -65,6 +66,11 @@ func run(log *slog.Logger) error {
 			clients.New(d, clients.Options{
 				TTL:  cfg.ClientTTL,
 				Mark: clients.Mark{EmojiID: cfg.MarkEmojiID, Text: cfg.MarkText},
+			}),
+			backup.New(d, backup.Options{
+				MaxDataBytes: cfg.BackupMaxBytes,
+				WriteLimit:   backup.WriteLimit,
+				Log:          log,
 			}),
 		},
 		Disabled:   cfg.DisabledModules,

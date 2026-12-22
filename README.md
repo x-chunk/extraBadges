@@ -7,9 +7,9 @@
 |-----------|------------|
 | `badges`  | бейдж справа от ника: custom emoji с описанием, выдаётся через админку |
 | `clients` | метка клиента «пользуется Mauve», пользователь включает её сам |
+| `backup`  | облачная копия настроек Mauve, одна на аккаунт |
 
-API описан в контракте [docs/api-v1.md](docs/api-v1.md). Модуль `backup` из
-контракта ещё не реализован.
+API описан в контракте [docs/api-v1.md](docs/api-v1.md).
 
 ## Запуск
 
@@ -101,6 +101,7 @@ internal/httpapi          ядро: роутинг, доступ, вход, look
 internal/module           интерфейс модуля
 internal/modules/badges   модуль бейджей
 internal/modules/clients  модуль метки клиента
+internal/modules/backup   модуль бэкапа настроек
 internal/auth             токены Orbit
 internal/settings         выключатели фич и версии клиента
 internal/admincli         orbit admin
