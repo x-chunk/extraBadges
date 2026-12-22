@@ -743,9 +743,16 @@ So that new settings never break older clients or other devices:
 3. **Keys are never renamed and never change type.** A change means a new key
    and a client migration keyed on `schema_version`.
 
+Mauve's own settings use their preference key as is. Telegram's settings are
+prefixed with the name of their preference file: `mainconfig.fontSize`. JSON has
+one number type and Android has several, so a 64-bit integer has the suffix
+`_long` and a float has `_float`; the suffix is part of the key.
+
 Never put these into a backup: Orbit tokens, Telegram session data, passwords,
 and API keys of AI and other providers. From Mauve 1.1, API keys may be
-included only when the backup is encrypted.
+included only when the backup is encrypted. The same goes for personal data:
+local names, bookmarks, per-chat filters and exceptions, and locations stay on
+the device until backups are encrypted.
 
 ### Backup metadata
 
