@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"golang.org/x/time/rate"
+
+	"go.mauve.xchunk.org/orbit/internal/httpx"
 )
 
 // RateLimit is a per-IP token bucket. A zero Burst disables limiting.
@@ -93,19 +95,18 @@ func clientIP(r *http.Request, trusted []netip.Prefix) string {
 
 // rateLimit returns a middleware enforcing a per-IP limit keyed on the
 // client address. Every handler it wraps shares the same buckets.
-func (h *Handler) rateLimit(limit RateLimit) func(http.HandlerFunc) http.HandlerFunc {
+func (h *Handler) rateLimit(limit RateLimit) func(httpx.HandlerFunc) httpx.HandlerFunc {
 	if limit.Burst <= 0 {
-		return func(next http.HandlerFunc) http.HandlerFunc { return next }
+		return func(next httpx.HandlerFunc) httpx.HandlerFunc { return next }
 	}
 	l := newIPLimiter(limit, h.now)
-	return func(next http.HandlerFunc) http.HandlerFunc {
-		return func(w http.ResponseWriter, r *http.Request) {
+	return func(next httpx.HandlerFunc) httpx.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) error {
 			if !l.allow(clientIP(r, h.trustedProxies)) {
 				w.Header().Set("Retry-After", "10")
-				h.writeMessage(w, http.StatusTooManyRequests, "rate limit exceeded")
-				return
+				return httpx.RateLimited()
 			}
-			next(w, r)
+			return next(w, r)
 		}
 	}
 }

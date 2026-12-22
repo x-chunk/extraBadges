@@ -4,7 +4,6 @@ package httpapi
 import (
 	"context"
 	"crypto/subtle"
-	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -15,6 +14,7 @@ import (
 
 	"go.mauve.xchunk.org/orbit/internal/badge"
 	"go.mauve.xchunk.org/orbit/internal/client"
+	"go.mauve.xchunk.org/orbit/internal/httpx"
 )
 
 // BadgeService is what the HTTP layer needs from the domain.
@@ -44,8 +44,6 @@ type ClientMark struct {
 	EmojiID int64  `json:"emoji_id,omitempty"`
 	Text    string `json:"text"`
 }
-
-const maxBodyBytes = 1 << 16
 
 const adminPrefix = "/v1/admin"
 
@@ -86,175 +84,145 @@ func NewRouter(d Deps) http.Handler {
 		trustedProxies: d.TrustedProxies,
 	}
 
-	admin := http.NewServeMux()
-	admin.HandleFunc("GET "+adminPrefix+"/badges", h.list)
-	admin.HandleFunc("POST "+adminPrefix+"/badges", h.create)
-	admin.HandleFunc("GET "+adminPrefix+"/badges/{userID}", h.get)
-	admin.HandleFunc("PUT "+adminPrefix+"/badges/{userID}", h.put)
-	admin.HandleFunc("PATCH "+adminPrefix+"/badges/{userID}", h.patch)
-	admin.HandleFunc("DELETE "+adminPrefix+"/badges/{userID}", h.delete)
-
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", h.health)
+	handle := func(pattern string, fn httpx.HandlerFunc) {
+		mux.Handle(pattern, httpx.Handler(h.log, fn))
+	}
+	// Without the catch-all, net/http answers unknown paths and methods itself,
+	// in plain text.
+	handle("/", func(http.ResponseWriter, *http.Request) error { return httpx.UnknownEndpoint() })
+	handle("GET /healthz", h.health)
 	browse := h.rateLimit(d.LookupLimit)
-	mux.HandleFunc("GET /v1/config", browse(h.config))
-	mux.HandleFunc("POST /v1/lookup", browse(h.lookup))
+	handle("GET /v1/config", browse(h.config))
+	handle("POST /v1/lookup", browse(h.lookup))
 	clients := h.rateLimit(d.ClientLimit)
-	mux.HandleFunc("POST /v1/clients/register", clients(h.registerClient))
-	mux.HandleFunc("DELETE /v1/clients/me", clients(h.hideClient))
-	mux.Handle(adminPrefix+"/", h.requireAdmin(d.AdminToken, admin))
-	return mux
+	handle("POST /v1/clients/register", clients(h.registerClient))
+	handle("DELETE /v1/clients/me", clients(h.hideClient))
+
+	admin := requireAdmin(d.AdminToken)
+	handle(adminPrefix+"/", admin(func(http.ResponseWriter, *http.Request) error { return httpx.UnknownEndpoint() }))
+	handle("GET "+adminPrefix+"/badges", admin(h.list))
+	handle("POST "+adminPrefix+"/badges", admin(h.create))
+	handle("GET "+adminPrefix+"/badges/{user_id}", admin(h.get))
+	handle("PUT "+adminPrefix+"/badges/{user_id}", admin(h.put))
+	handle("PATCH "+adminPrefix+"/badges/{user_id}", admin(h.patch))
+	handle("DELETE "+adminPrefix+"/badges/{user_id}", admin(h.delete))
+	return httpx.WithRequest(h.log, mux)
 }
 
 // requireAdmin rejects requests that lack the admin bearer token.
-func (h *Handler) requireAdmin(token string, next http.Handler) http.Handler {
+func requireAdmin(token string) func(httpx.HandlerFunc) httpx.HandlerFunc {
 	want := []byte(token)
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if !ok || len(want) == 0 || subtle.ConstantTimeCompare([]byte(got), want) != 1 {
-			h.writeMessage(w, http.StatusUnauthorized, "unauthorized")
-			return
+	return func(next httpx.HandlerFunc) httpx.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) error {
+			got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
+			if !ok || len(want) == 0 || subtle.ConstantTimeCompare([]byte(got), want) != 1 {
+				return httpx.Unauthorized()
+			}
+			return next(w, r)
 		}
-		next.ServeHTTP(w, r)
-	})
+	}
 }
 
-func (h *Handler) health(w http.ResponseWriter, _ *http.Request) {
-	h.writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+func (h *Handler) health(w http.ResponseWriter, _ *http.Request) error {
+	return httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
-func (h *Handler) config(w http.ResponseWriter, _ *http.Request) {
-	h.writeJSON(w, http.StatusOK, map[string]ClientMark{"client_mark": h.mark})
+func (h *Handler) config(w http.ResponseWriter, _ *http.Request) error {
+	return httpx.WriteJSON(w, http.StatusOK, map[string]ClientMark{"client_mark": h.mark})
 }
 
-func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 	badges, err := h.svc.List(r.Context())
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return badgeError(err)
 	}
-	h.writeJSON(w, http.StatusOK, badges)
+	return httpx.WriteJSON(w, http.StatusOK, badges)
 }
 
-func (h *Handler) get(w http.ResponseWriter, r *http.Request) {
-	id, ok := h.userID(w, r)
-	if !ok {
-		return
+func (h *Handler) get(w http.ResponseWriter, r *http.Request) error {
+	id, err := httpx.PathUserID(r)
+	if err != nil {
+		return err
 	}
 	b, err := h.svc.Get(r.Context(), id)
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return badgeError(err)
 	}
-	h.writeJSON(w, http.StatusOK, b)
+	return httpx.WriteJSON(w, http.StatusOK, b)
 }
 
-func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
+func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	var b badge.Badge
-	if !h.decode(w, r, &b) {
-		return
+	if err := httpx.Decode(w, r, httpx.MaxBodyBytes, &b); err != nil {
+		return err
 	}
 	created, err := h.svc.Create(r.Context(), b)
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return badgeError(err)
 	}
 	w.Header().Set("Location", adminPrefix+"/badges/"+strconv.FormatInt(created.UserID, 10))
-	h.writeJSON(w, http.StatusCreated, created)
+	return httpx.WriteJSON(w, http.StatusCreated, created)
 }
 
-func (h *Handler) put(w http.ResponseWriter, r *http.Request) {
-	id, ok := h.userID(w, r)
-	if !ok {
-		return
+func (h *Handler) put(w http.ResponseWriter, r *http.Request) error {
+	id, err := httpx.PathUserID(r)
+	if err != nil {
+		return err
 	}
 	var b badge.Badge
-	if !h.decode(w, r, &b) {
-		return
+	if err := httpx.Decode(w, r, httpx.MaxBodyBytes, &b); err != nil {
+		return err
 	}
 	if b.UserID != 0 && b.UserID != id {
-		h.writeMessage(w, http.StatusBadRequest, "user_id in body does not match path")
-		return
+		return httpx.InvalidRequest("user_id: does not match the path")
 	}
 	b.UserID = id
 	saved, err := h.svc.Put(r.Context(), b)
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return badgeError(err)
 	}
-	h.writeJSON(w, http.StatusOK, saved)
+	return httpx.WriteJSON(w, http.StatusOK, saved)
 }
 
-func (h *Handler) patch(w http.ResponseWriter, r *http.Request) {
-	id, ok := h.userID(w, r)
-	if !ok {
-		return
+func (h *Handler) patch(w http.ResponseWriter, r *http.Request) error {
+	id, err := httpx.PathUserID(r)
+	if err != nil {
+		return err
 	}
 	var p badge.Patch
-	if !h.decode(w, r, &p) {
-		return
+	if err := httpx.Decode(w, r, httpx.MaxBodyBytes, &p); err != nil {
+		return err
 	}
 	updated, err := h.svc.Update(r.Context(), id, p)
 	if err != nil {
-		h.writeError(w, err)
-		return
+		return badgeError(err)
 	}
-	h.writeJSON(w, http.StatusOK, updated)
+	return httpx.WriteJSON(w, http.StatusOK, updated)
 }
 
-func (h *Handler) delete(w http.ResponseWriter, r *http.Request) {
-	id, ok := h.userID(w, r)
-	if !ok {
-		return
+func (h *Handler) delete(w http.ResponseWriter, r *http.Request) error {
+	id, err := httpx.PathUserID(r)
+	if err != nil {
+		return err
 	}
 	if err := h.svc.Delete(r.Context(), id); err != nil {
-		h.writeError(w, err)
-		return
+		return badgeError(err)
 	}
 	w.WriteHeader(http.StatusNoContent)
+	return nil
 }
 
-func (h *Handler) userID(w http.ResponseWriter, r *http.Request) (int64, bool) {
-	id, err := strconv.ParseInt(r.PathValue("userID"), 10, 64)
-	if err != nil || id <= 0 {
-		h.writeMessage(w, http.StatusBadRequest, "user_id must be a positive integer")
-		return 0, false
-	}
-	return id, true
-}
-
-func (h *Handler) decode(w http.ResponseWriter, r *http.Request, dst any) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(dst); err != nil {
-		h.writeMessage(w, http.StatusBadRequest, "invalid JSON body")
-		return false
-	}
-	return true
-}
-
-func (h *Handler) writeError(w http.ResponseWriter, err error) {
+// badgeError maps domain errors to API errors.
+func badgeError(err error) error {
 	switch {
 	case errors.Is(err, badge.ErrNotFound):
-		h.writeMessage(w, http.StatusNotFound, err.Error())
+		return httpx.NotFound(err.Error())
 	case errors.Is(err, badge.ErrAlreadyExists):
-		h.writeMessage(w, http.StatusConflict, err.Error())
+		return httpx.Conflict(err.Error())
 	case errors.Is(err, badge.ErrInvalid):
-		h.writeMessage(w, http.StatusBadRequest, err.Error())
+		return httpx.InvalidRequest("%s", err)
 	default:
-		h.log.Error("request failed", "err", err)
-		h.writeMessage(w, http.StatusInternalServerError, "internal error")
-	}
-}
-
-func (h *Handler) writeMessage(w http.ResponseWriter, status int, msg string) {
-	h.writeJSON(w, status, map[string]string{"error": msg})
-}
-
-func (h *Handler) writeJSON(w http.ResponseWriter, status int, v any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	if err := json.NewEncoder(w).Encode(v); err != nil {
-		h.log.Error("encode response", "err", err)
+		return err
 	}
 }

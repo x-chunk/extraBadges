@@ -18,6 +18,7 @@ func TestRateLimit(t *testing.T) {
 
 	send := func(method, path, body, ip string) int {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
 		req.RemoteAddr = ip + ":1234"
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, req)
@@ -59,6 +60,7 @@ func TestRateLimitTrustedProxy(t *testing.T) {
 
 	send := func(remote, realIP string) int {
 		req := httptest.NewRequest("POST", "/v1/lookup", strings.NewReader(`{"ids":[]}`))
+		req.Header.Set("Content-Type", "application/json")
 		req.RemoteAddr = remote + ":1234"
 		if realIP != "" {
 			req.Header.Set("X-Real-IP", realIP)

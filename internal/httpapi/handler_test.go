@@ -71,6 +71,9 @@ func doAuth(t *testing.T, h http.Handler, method, path, body, auth string) *http
 	}
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest(method, path, r)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	if auth != "" {
 		req.Header.Set("Authorization", auth)
 	}
@@ -87,30 +90,32 @@ func TestRoutes(t *testing.T) {
 		{"health", "GET", "/healthz", "", 200, `"ok"`},
 		{"config", "GET", "/v1/config", "", 200, `{"client_mark":{"emoji_id":123,"text":"Mauve user"}}`},
 		{"get seed keeps int64 precision", "GET", "/v1/admin/badges/1256738876", "", 200, `"emoji_id":5276360730361229322`},
-		{"get missing", "GET", "/v1/admin/badges/42", "", 404, "not found"},
+		{"get missing", "GET", "/v1/admin/badges/42", "", 404, "not_found"},
 		{"get bad id", "GET", "/v1/admin/badges/abc", "", 400, "positive integer"},
 		{"get negative id", "GET", "/v1/admin/badges/-1", "", 400, "positive integer"},
 		{"list", "GET", "/v1/admin/badges", "", 200, `"user_id":1256738876`},
 		{"create", "POST", "/v1/admin/badges", `{"user_id":5,"emoji_id":7}`, 201, `"description":""`},
-		{"create duplicate", "POST", "/v1/admin/badges", `{"user_id":1256738876,"emoji_id":7}`, 409, "already exists"},
+		{"create duplicate", "POST", "/v1/admin/badges", `{"user_id":1256738876,"emoji_id":7}`, 409, "conflict"},
 		{"create invalid", "POST", "/v1/admin/badges", `{"user_id":5}`, 400, "emoji_id"},
-		{"create bad json", "POST", "/v1/admin/badges", `{`, 400, "invalid JSON"},
-		{"create unknown field", "POST", "/v1/admin/badges", `{"user_id":5,"emoji_id":7,"x":1}`, 400, "invalid JSON"},
+		{"create bad json", "POST", "/v1/admin/badges", `{`, 400, "malformed JSON"},
+		{"create unknown field", "POST", "/v1/admin/badges", `{"user_id":5,"emoji_id":7,"x":1}`, 400, `unknown field \"x\"`},
 		{"put", "PUT", "/v1/admin/badges/9", `{"emoji_id":3,"description":"t"}`, 200, `"user_id":9`},
 		{"put mismatch", "PUT", "/v1/admin/badges/9", `{"user_id":8,"emoji_id":3}`, 400, "does not match"},
 		{"put invalid", "PUT", "/v1/admin/badges/9", `{"emoji_id":0}`, 400, "emoji_id"},
 		{"put bad id", "PUT", "/v1/admin/badges/x", `{"emoji_id":1}`, 400, "positive integer"},
-		{"put bad json", "PUT", "/v1/admin/badges/9", `nope`, 400, "invalid JSON"},
+		{"put bad json", "PUT", "/v1/admin/badges/9", `nope`, 400, "malformed JSON"},
 		{"patch description", "PATCH", "/v1/admin/badges/1256738876", `{"description":"new"}`, 200, `"emoji_id":5276360730361229322,"description":"new"`},
 		{"patch emoji", "PATCH", "/v1/admin/badges/1256738876", `{"emoji_id":3}`, 200, `"emoji_id":3,"description":"seed"`},
-		{"patch missing", "PATCH", "/v1/admin/badges/42", `{"description":"x"}`, 404, "not found"},
+		{"patch missing", "PATCH", "/v1/admin/badges/42", `{"description":"x"}`, 404, "not_found"},
 		{"patch invalid", "PATCH", "/v1/admin/badges/1256738876", `{"emoji_id":0}`, 400, "emoji_id"},
-		{"patch unknown field", "PATCH", "/v1/admin/badges/1256738876", `{"user_id":1}`, 400, "invalid JSON"},
+		{"patch unknown field", "PATCH", "/v1/admin/badges/1256738876", `{"user_id":1}`, 400, `unknown field \"user_id\"`},
 		{"patch bad id", "PATCH", "/v1/admin/badges/x", `{}`, 400, "positive integer"},
 		{"delete", "DELETE", "/v1/admin/badges/1256738876", "", 204, ""},
-		{"delete missing", "DELETE", "/v1/admin/badges/42", "", 404, "not found"},
+		{"delete missing", "DELETE", "/v1/admin/badges/42", "", 404, "not_found"},
 		{"delete bad id", "DELETE", "/v1/admin/badges/0", "", 400, "positive integer"},
-		{"method not allowed", "POST", "/v1/admin/badges/1", "", 405, ""},
+		{"unknown method", "POST", "/v1/admin/badges/1", "", 404, "unknown_endpoint"},
+		{"unknown admin path", "GET", "/v1/admin/nope", "", 404, "unknown_endpoint"},
+		{"unknown path", "GET", "/v1/nope", "", 404, "unknown_endpoint"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
