@@ -12,6 +12,11 @@ import (
 type Module interface {
 	// ID is the module's stable name in the API.
 	ID() string
+	// Version is the version of the module's API. It starts at 1 and grows
+	// only with additive changes.
+	Version() int
+	// Config returns the module's public settings for /v1/config, if any.
+	Config() map[string]any
 	// Migrations build the module's tables, see db.Migrate.
 	Migrations() []string
 	Routes() []Route

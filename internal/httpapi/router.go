@@ -17,12 +17,6 @@ import (
 	"go.mauve.xchunk.org/orbit/internal/ratelimit"
 )
 
-// ClientMark is the icon and text shared by every client mark.
-type ClientMark struct {
-	EmojiID int64  `json:"emoji_id,omitempty"`
-	Text    string `json:"text"`
-}
-
 // Deps holds everything the core needs.
 type Deps struct {
 	DB         *sql.DB
@@ -33,9 +27,7 @@ type Deps struct {
 	VerifyInitData func(raw string) (int64, error)
 	// TokenTTL is how long a login lasts.
 	TokenTTL time.Duration
-	// Mark is served to clients by GET /v1/config.
-	Mark   ClientMark
-	Limits ratelimit.Limits
+	Limits   ratelimit.Limits
 	// TrustedProxies are networks whose X-Real-IP header names the client.
 	TrustedProxies []netip.Prefix
 	// Now defaults to time.Now.
@@ -108,8 +100,4 @@ func unknownEndpoint(http.ResponseWriter, *http.Request) error { return httpx.Un
 
 func health(w http.ResponseWriter, _ *http.Request) error {
 	return httpx.WriteJSON(w, http.StatusOK, map[string]string{"status": "ok"})
-}
-
-func (s *server) config(w http.ResponseWriter, _ *http.Request) error {
-	return httpx.WriteJSON(w, http.StatusOK, map[string]ClientMark{"client_mark": s.Mark})
 }

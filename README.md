@@ -63,7 +63,7 @@ docker compose up --build
 | Метод  | Путь                    | Тело                       | Ответ |
 |--------|-------------------------|----------------------------|-------|
 | GET    | `/healthz`              | —                          | `{"status":"ok"}` |
-| GET    | `/v1/config`            | —                          | `{"client_mark":{"emoji_id":123,"text":"Mauve user"}}` |
+| GET    | `/v1/config`            | —                          | модули, выключатели фич, версии клиента; `ETag` |
 | POST   | `/v1/lookup`            | `{"ids":[1,2,3]}`, ≤ 100   | `{"users":{"1":{"client":{},"badge":{"emoji_id":5,"description":"…"}}}}` |
 | POST   | `/v1/auth/login`        | `{"init_data":"…"}`        | токен Orbit |
 | DELETE | `/v1/auth/session`      | —                          | `204`, токен отозван |

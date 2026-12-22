@@ -57,7 +57,10 @@ func run(log *slog.Logger) error {
 		DB: d,
 		Modules: []module.Module{
 			badges.New(d),
-			clients.New(d, clients.Options{TTL: cfg.ClientTTL}),
+			clients.New(d, clients.Options{
+				TTL:  cfg.ClientTTL,
+				Mark: clients.Mark{EmojiID: cfg.MarkEmojiID, Text: cfg.MarkText},
+			}),
 		},
 		Log:        log,
 		AdminToken: cfg.AdminToken,
@@ -65,7 +68,6 @@ func run(log *slog.Logger) error {
 			return telegram.ValidateInitData(raw, cfg.BotToken, cfg.InitDataMaxAge)
 		},
 		TokenTTL:       cfg.TokenTTL,
-		Mark:           httpapi.ClientMark{EmojiID: cfg.MarkEmojiID, Text: cfg.MarkText},
 		Limits:         ratelimit.Default(),
 		TrustedProxies: cfg.TrustedProxies,
 	})

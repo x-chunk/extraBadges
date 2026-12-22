@@ -20,9 +20,11 @@ var _ module.Module = (*Module)(nil)
 
 func New(db *sql.DB) *Module { return &Module{store: &Store{db: db}} }
 
-func (*Module) ID() string           { return "badges" }
-func (*Module) Field() string        { return "badge" }
-func (*Module) Migrations() []string { return migrations }
+func (*Module) ID() string             { return "badges" }
+func (*Module) Version() int           { return 1 }
+func (*Module) Config() map[string]any { return nil }
+func (*Module) Field() string          { return "badge" }
+func (*Module) Migrations() []string   { return migrations }
 
 func (m *Module) Lookup(ctx context.Context, ids []int64) (map[int64]any, error) {
 	badges, err := m.store.GetMany(ctx, ids)
