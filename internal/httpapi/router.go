@@ -15,6 +15,7 @@ import (
 	"go.mauve.xchunk.org/orbit/internal/httpx"
 	"go.mauve.xchunk.org/orbit/internal/module"
 	"go.mauve.xchunk.org/orbit/internal/ratelimit"
+	"go.mauve.xchunk.org/orbit/internal/settings"
 )
 
 // Deps holds everything the core needs.
@@ -36,7 +37,8 @@ type Deps struct {
 
 type server struct {
 	Deps
-	tokens *auth.Tokens
+	tokens   *auth.Tokens
+	settings *settings.Store
 
 	public, authLimit *ratelimit.Limiter // keyed by IP
 	perUser           *ratelimit.Limiter // keyed by user ID
@@ -56,8 +58,13 @@ func New(ctx context.Context, d Deps) (http.Handler, error) {
 	if err != nil {
 		return nil, err
 	}
+	store, err := settings.New(ctx, d.DB)
+	if err != nil {
+		return nil, err
+	}
 	s := &server{
 		Deps:      d,
+		settings:  store,
 		tokens:    tokens,
 		public:    ratelimit.New(d.Limits.Public, d.Now),
 		authLimit: ratelimit.New(d.Limits.Auth, d.Now),
@@ -80,6 +87,9 @@ func (s *server) routes() (http.Handler, error) {
 	handle("GET /v1/config", s.perIP(s.public, s.config))
 	handle("POST /v1/lookup", s.perIP(s.public, s.lookup))
 	handle("/v1/admin/", s.admin(unknownEndpoint))
+	handle("GET /v1/admin/features", s.admin(s.listFeatures))
+	handle("PUT /v1/admin/features/{feature_id}", s.admin(s.putFeature))
+	handle("DELETE /v1/admin/features/{feature_id}", s.admin(s.deleteFeature))
 
 	for _, m := range s.Modules {
 		for _, r := range m.Routes() {

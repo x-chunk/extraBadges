@@ -106,6 +106,7 @@ internal/modules/clients     модуль метки клиента
 internal/db                  SQLite (modernc.org/sqlite, без cgo) и миграции по модулям
 internal/ratelimit           лимиты запросов
 internal/auth                токены Orbit
+internal/settings            выключатели фич и версии клиента
 internal/telegram            проверка Telegram initData
 internal/orbittest           сервер для тестов
 internal/config              конфигурация из env

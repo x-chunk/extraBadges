@@ -9,6 +9,7 @@ import (
 	"net/http"
 
 	"go.mauve.xchunk.org/orbit/internal/httpx"
+	"go.mauve.xchunk.org/orbit/internal/settings"
 )
 
 const (
@@ -22,14 +23,24 @@ type lookupConfig struct {
 }
 
 type configResponse struct {
-	Modules                map[string]any `json:"modules"`
-	RefreshIntervalSeconds int            `json:"refresh_interval_seconds"`
-	Lookup                 lookupConfig   `json:"lookup"`
+	Modules                map[string]any             `json:"modules"`
+	Features               map[string]settings.Switch `json:"features"`
+	RefreshIntervalSeconds int                        `json:"refresh_interval_seconds"`
+	Lookup                 lookupConfig               `json:"lookup"`
 }
 
 // config is the client's view of the server, the same for every caller.
 func (s *server) config(w http.ResponseWriter, r *http.Request) error {
+	features, err := s.settings.Features(r.Context())
+	if err != nil {
+		return err
+	}
+	for id, f := range features {
+		f.Note = ""
+		features[id] = f
+	}
 	resp := configResponse{
+		Features:               features,
 		Modules:                make(map[string]any, len(s.Modules)),
 		RefreshIntervalSeconds: configRefreshSeconds,
 		Lookup:                 lookupConfig{MaxIDs: maxLookupIDs, CacheTTLSeconds: lookupCacheTTLSeconds},
