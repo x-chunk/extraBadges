@@ -22,13 +22,15 @@ type Limit struct {
 	Burst int
 }
 
-// Limits holds one Limit per rate limit group of the contract.
+// Limits holds the rate limit groups of the core. Modules bring their own
+// through module.Route.
 type Limits struct {
 	// Public guards what clients call while browsing, keyed by IP.
 	Public Limit
 	// Auth guards login, account deletion and failed admin logins, keyed by IP.
 	Auth Limit
-	// User guards endpoints behind a token, keyed by user ID.
+	// User guards endpoints behind a token, keyed by user ID, except module
+	// routes with a limit of their own.
 	User Limit
 }
 

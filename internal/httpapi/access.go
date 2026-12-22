@@ -50,10 +50,10 @@ func (s *server) authenticated(next httpx.HandlerFunc) httpx.HandlerFunc {
 	}
 }
 
-// user is authenticated plus the per-user rate limit.
-func (s *server) user(next httpx.HandlerFunc) httpx.HandlerFunc {
+// user is authenticated plus a rate limit per user.
+func (s *server) user(l *ratelimit.Limiter, next httpx.HandlerFunc) httpx.HandlerFunc {
 	return s.authenticated(func(w http.ResponseWriter, r *http.Request) error {
-		if err := s.perUser.Take(w, strconv.FormatInt(httpx.UserID(r.Context()), 10)); err != nil {
+		if err := l.Take(w, strconv.FormatInt(httpx.UserID(r.Context()), 10)); err != nil {
 			return err
 		}
 		return next(w, r)

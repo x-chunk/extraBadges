@@ -92,7 +92,7 @@ func (s *server) routes() (http.Handler, error) {
 	handle("/", unknownEndpoint)
 	handle("GET /healthz", health)
 	handle("POST /v1/auth/login", s.perIP(s.authLimit, s.login))
-	handle("DELETE /v1/auth/session", s.user(s.logout))
+	handle("DELETE /v1/auth/session", s.user(s.perUser, s.logout))
 	handle("DELETE /v1/me", s.perIP(s.authLimit, s.authenticated(s.deleteMe)))
 	handle("GET /v1/config", s.perIP(s.public, s.config))
 	handle("POST /v1/lookup", s.perIP(s.public, s.lookup))
@@ -115,7 +115,11 @@ func (s *server) routes() (http.Handler, error) {
 				if slices.Contains(s.Disabled, m.ID()) {
 					r.Handler = moduleDisabled
 				}
-				handle(r.Pattern, s.user(r.Handler))
+				limiter := s.perUser
+				if r.Limit != (ratelimit.Limit{}) {
+					limiter = ratelimit.New(r.Limit, s.Now)
+				}
+				handle(r.Pattern, s.user(limiter, r.Handler))
 			default:
 				return nil, fmt.Errorf("module %s: route %q has no access rule", m.ID(), r.Pattern)
 			}

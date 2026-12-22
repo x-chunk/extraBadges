@@ -7,6 +7,7 @@ import (
 	"database/sql"
 
 	"go.mauve.xchunk.org/orbit/internal/httpx"
+	"go.mauve.xchunk.org/orbit/internal/ratelimit"
 )
 
 // Module is one server-side feature of Mauve.
@@ -51,5 +52,8 @@ const (
 type Route struct {
 	Pattern string
 	Access  Access
+	// Limit gives a User route its own bucket per user. When zero, the route
+	// shares the core's user bucket.
+	Limit   ratelimit.Limit
 	Handler httpx.HandlerFunc
 }
