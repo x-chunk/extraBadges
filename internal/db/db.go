@@ -13,7 +13,7 @@ import (
 // Open opens (or creates) the database at path. Use ":memory:" for an
 // ephemeral database.
 func Open(ctx context.Context, path string) (*sql.DB, error) {
-	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
+	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)&_pragma=secure_delete(1)"
 	d, err := sql.Open("sqlite", dsn)
 	if err != nil {
 		return nil, fmt.Errorf("open sqlite: %w", err)
@@ -40,6 +40,21 @@ func InTx(ctx context.Context, d *sql.DB, fn func(ctx context.Context, tx *sql.T
 	}
 	if err := tx.Commit(); err != nil {
 		return fmt.Errorf("commit: %w", err)
+	}
+	return nil
+}
+
+// FlushDeleted drops deleted rows from the write-ahead log. secure_delete
+// zeroes them in the main file, but the log keeps old pages until a
+// checkpoint.
+func FlushDeleted(ctx context.Context, d *sql.DB) error {
+	var busy, logged, moved int
+	err := d.QueryRowContext(ctx, `PRAGMA wal_checkpoint(TRUNCATE)`).Scan(&busy, &logged, &moved)
+	if err != nil {
+		return fmt.Errorf("checkpoint: %w", err)
+	}
+	if busy != 0 {
+		return errors.New("checkpoint: the database is in use by another process")
 	}
 	return nil
 }

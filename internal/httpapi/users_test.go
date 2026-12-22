@@ -1,14 +1,18 @@
 package httpapi_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
 	"golang.org/x/time/rate"
 
+	"go.mauve.xchunk.org/orbit/internal/db"
 	"go.mauve.xchunk.org/orbit/internal/httpapi"
 	"go.mauve.xchunk.org/orbit/internal/module"
 	"go.mauve.xchunk.org/orbit/internal/modules/badges"
@@ -109,4 +113,39 @@ func TestAdminStats(t *testing.T) {
 	s.Admin("GET", "/v1/admin/stats", "").Want(200, `{"badges":2,"users_with_live_tokens":2,"visible_client_marks":2}`)
 	s.Now = s.Now.Add(30 * 24 * time.Hour)
 	s.Admin("GET", "/v1/admin/stats", "").Want(200, `{"badges":2,"users_with_live_tokens":0,"visible_client_marks":0}`)
+}
+
+func TestDeletedDataLeavesTheDisk(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "orbit.db")
+	d, err := db.Open(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer d.Close()
+	const marker = "SECRETMARKER"
+	onDisk := func() bool {
+		t.Helper()
+		found := false
+		for _, name := range []string{path, path + "-wal"} {
+			raw, err := os.ReadFile(name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			found = found || bytes.Contains(raw, []byte(marker))
+		}
+		return found
+	}
+	s := newServerOn(t, d)
+	s.Admin("PUT", "/v1/admin/badges/1", `{"emoji_id":2,"description":"`+marker+`"}`)
+	// Move the row from the WAL to the main file, so that both are covered.
+	if _, err := d.Exec(`PRAGMA wal_checkpoint(TRUNCATE)`); err != nil {
+		t.Fatal(err)
+	}
+	if !onDisk() {
+		t.Fatal("the marker is not on disk, the test checks nothing")
+	}
+	s.Do("DELETE", "/v1/me", s.Login(1), "").Want(204, "")
+	if onDisk() {
+		t.Fatal("deleted data is still in the database files")
+	}
 }

@@ -37,6 +37,10 @@ func (s *server) deleteUser(w http.ResponseWriter, r *http.Request, userID int64
 	if err != nil {
 		return err
 	}
+	// The user is gone either way, and the next checkpoint will catch up.
+	if err := db.FlushDeleted(context.WithoutCancel(r.Context()), s.DB); err != nil {
+		s.Log.Warn("deleted data may linger in the WAL", "request_id", httpx.RequestID(r.Context()), "err", err)
+	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
