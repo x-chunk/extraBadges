@@ -26,7 +26,6 @@ func RunClients(t *testing.T, newRepo func(t *testing.T) client.Repository) {
 		if err := r.Touch(ctx, 1, now); err != nil {
 			t.Fatal(err)
 		}
-		_, _ = r.GetMany(ctx, []int64{1}) // warm any cache
 		later := now.Add(time.Hour)
 		if err := r.Touch(ctx, 1, later); err != nil {
 			t.Fatal(err)
@@ -43,7 +42,6 @@ func RunClients(t *testing.T, newRepo func(t *testing.T) client.Repository) {
 	t.Run("hide and touch again", func(t *testing.T) {
 		r := newRepo(t)
 		_ = r.Touch(ctx, 1, now)
-		_, _ = r.GetMany(ctx, []int64{1})
 		if err := r.Hide(ctx, 1); err != nil {
 			t.Fatal(err)
 		}

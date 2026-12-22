@@ -11,7 +11,7 @@ import (
 )
 
 func TestRateLimit(t *testing.T) {
-	d := deps(seedService())
+	d := deps(t)
 	d.ClientLimit = httpapi.RateLimit{Rate: 0, Burst: 2}
 	d.LookupLimit = httpapi.RateLimit{Rate: 0, Burst: 1}
 	h := httpapi.NewRouter(d)
@@ -52,7 +52,7 @@ func TestRateLimit(t *testing.T) {
 }
 
 func TestRateLimitTrustedProxy(t *testing.T) {
-	d := deps(seedService())
+	d := deps(t)
 	d.LookupLimit = httpapi.RateLimit{Rate: 0, Burst: 1}
 	d.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("172.16.0.0/12")}
 	h := httpapi.NewRouter(d)

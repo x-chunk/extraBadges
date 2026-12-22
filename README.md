@@ -20,7 +20,6 @@ ORBIT_ADMIN_TOKEN=... ORBIT_BOT_TOKEN=... go run ./cmd/orbit serve
 | `ORBIT_BOT_TOKEN`        | — (обязательно)   | токен бота для проверки `initData`                   |
 | `ORBIT_ADDR`             | `:8080`           | адрес HTTP-сервера                                   |
 | `ORBIT_DB`               | `orbit.db`  | путь к файлу SQLite (создаётся сам)                  |
-| `ORBIT_CACHE_TTL`        | `5m`              | TTL кэша бейджей и меток; `0` — выкл                 |
 | `ORBIT_CLIENTS_TTL`       | `720h`            | срок жизни метки клиента без продления               |
 | `ORBIT_INITDATA_MAX_AGE` | `24h`             | максимальный возраст `auth_date` в `initData`        |
 | `ORBIT_CLIENTS_MARK_EMOJI_ID`    | —                 | значок метки клиента                                 |
@@ -99,8 +98,6 @@ internal/badge               доменная модель бейджа, вал�
 internal/client              метка клиента, интерфейс Repository
 internal/telegram            проверка Telegram initData
 internal/storage/sqlite      SQLite-хранилище и миграции (modernc.org/sqlite, без cgo)
-internal/storage/cached      TTL-кэш поверх любого Repository (github.com/x-chunk/anvil)
-internal/storage/memory      in-memory хранилища (для тестов)
 internal/storage/storagetest общие контрактные тесты для всех Repository
 internal/httpapi             HTTP-хендлеры и роутинг
 internal/config              конфигурация из env

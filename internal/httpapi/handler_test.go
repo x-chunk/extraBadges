@@ -15,25 +15,33 @@ import (
 
 	"go.mauve.xchunk.org/orbit/internal/badge"
 	"go.mauve.xchunk.org/orbit/internal/httpapi"
-	"go.mauve.xchunk.org/orbit/internal/storage/memory"
+	"go.mauve.xchunk.org/orbit/internal/storage/sqlite"
 )
 
-func newRouter() http.Handler {
-	return httpapi.NewRouter(deps(seedService()))
-}
-
-func seedService() httpapi.BadgeService {
-	return badge.NewService(memory.New(badge.Badge{UserID: 1256738876, EmojiID: 5276360730361229322, Description: "seed"}))
+func newRouter(t *testing.T) http.Handler {
+	t.Helper()
+	return httpapi.NewRouter(deps(t))
 }
 
 const adminToken = "test-token"
 
 var testNow = time.Unix(1_700_000_000, 0)
 
-func deps(svc httpapi.BadgeService) httpapi.Deps {
+// deps returns router dependencies over an in-memory database with one badge.
+func deps(t *testing.T) httpapi.Deps {
+	t.Helper()
+	db, err := sqlite.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	seed := badge.Badge{UserID: 1256738876, EmojiID: 5276360730361229322, Description: "seed"}
+	if err := db.Create(context.Background(), seed); err != nil {
+		t.Fatal(err)
+	}
 	return httpapi.Deps{
-		Badges:     svc,
-		Clients:    memory.NewClients(),
+		Badges:     badge.NewService(db),
+		Clients:    db.Clients(),
 		Log:        slog.New(slog.NewTextHandler(io.Discard, nil)),
 		AdminToken: adminToken,
 		// Accepts "user:<id>" so tests need not sign real initData.
@@ -106,7 +114,7 @@ func TestRoutes(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			rec := do(t, newRouter(), tt.method, tt.path, tt.body)
+			rec := do(t, newRouter(t), tt.method, tt.path, tt.body)
 			if rec.Code != tt.status {
 				t.Fatalf("status = %d, want %d; body=%s", rec.Code, tt.status, rec.Body)
 			}
@@ -118,7 +126,7 @@ func TestRoutes(t *testing.T) {
 }
 
 func TestCreateThenGet(t *testing.T) {
-	h := newRouter()
+	h := newRouter(t)
 	rec := do(t, h, "POST", "/v1/admin/badges", `{"user_id":77,"emoji_id":88,"description":"hello"}`)
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("create: %d %s", rec.Code, rec.Body)
@@ -146,7 +154,9 @@ func (failingService) List(context.Context) ([]badge.Badge, error) {
 }
 
 func TestInternalError(t *testing.T) {
-	h := httpapi.NewRouter(deps(failingService{}))
+	d := deps(t)
+	d.Badges = failingService{}
+	h := httpapi.NewRouter(d)
 	rec := do(t, h, "GET", "/v1/admin/badges", "")
 	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "db down") {
 		t.Fatalf("got %d %s", rec.Code, rec.Body)
@@ -154,7 +164,7 @@ func TestInternalError(t *testing.T) {
 }
 
 func TestAdminAuth(t *testing.T) {
-	h := newRouter()
+	h := newRouter(t)
 	for name, auth := range map[string]string{
 		"missing":   "",
 		"wrong":     "Bearer nope",
@@ -169,7 +179,7 @@ func TestAdminAuth(t *testing.T) {
 }
 
 func TestOldPathsRemoved(t *testing.T) {
-	if rec := do(t, newRouter(), "GET", "/badges/1256738876", ""); rec.Code != http.StatusNotFound {
+	if rec := do(t, newRouter(t), "GET", "/badges/1256738876", ""); rec.Code != http.StatusNotFound {
 		t.Fatalf("status = %d, want 404", rec.Code)
 	}
 }

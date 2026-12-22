@@ -9,12 +9,11 @@ func TestDefaults(t *testing.T) {
 	setRequired(t)
 	t.Setenv("ORBIT_ADDR", "")
 	t.Setenv("ORBIT_DB", "")
-	t.Setenv("ORBIT_CACHE_TTL", "")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Addr != ":8080" || cfg.DBPath != "orbit.db" || cfg.CacheTTL != 5*time.Minute {
+	if cfg.Addr != ":8080" || cfg.DBPath != "orbit.db" {
 		t.Fatalf("defaults = %+v", cfg)
 	}
 }
@@ -23,21 +22,12 @@ func TestOverrides(t *testing.T) {
 	setRequired(t)
 	t.Setenv("ORBIT_ADDR", ":9000")
 	t.Setenv("ORBIT_DB", "/tmp/x.db")
-	t.Setenv("ORBIT_CACHE_TTL", "0s")
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Addr != ":9000" || cfg.DBPath != "/tmp/x.db" || cfg.CacheTTL != 0 {
+	if cfg.Addr != ":9000" || cfg.DBPath != "/tmp/x.db" {
 		t.Fatalf("overrides = %+v", cfg)
-	}
-}
-
-func TestBadTTL(t *testing.T) {
-	setRequired(t)
-	t.Setenv("ORBIT_CACHE_TTL", "soon")
-	if _, err := Load(); err == nil {
-		t.Fatal("expected error")
 	}
 }
 

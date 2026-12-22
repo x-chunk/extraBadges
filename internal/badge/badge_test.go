@@ -6,8 +6,23 @@ import (
 	"testing"
 
 	"go.mauve.xchunk.org/orbit/internal/badge"
-	"go.mauve.xchunk.org/orbit/internal/storage/memory"
+	"go.mauve.xchunk.org/orbit/internal/storage/sqlite"
 )
+
+func newRepo(t *testing.T, badges ...badge.Badge) badge.Repository {
+	t.Helper()
+	db, err := sqlite.Open(context.Background(), ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { db.Close() })
+	for _, b := range badges {
+		if err := db.Create(context.Background(), b); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return db
+}
 
 func TestValidate(t *testing.T) {
 	tests := []struct {
@@ -43,7 +58,7 @@ func TestValidate(t *testing.T) {
 
 func TestService(t *testing.T) {
 	ctx := context.Background()
-	svc := badge.NewService(memory.New())
+	svc := badge.NewService(newRepo(t))
 
 	if _, err := svc.Get(ctx, 0); !errors.Is(err, badge.ErrInvalid) {
 		t.Fatalf("Get(0): want ErrInvalid, got %v", err)
@@ -87,7 +102,7 @@ func ptr[T any](v T) *T { return &v }
 
 func TestServiceUpdate(t *testing.T) {
 	ctx := context.Background()
-	svc := badge.NewService(memory.New(badge.Badge{UserID: 1, EmojiID: 10, Description: "old"}))
+	svc := badge.NewService(newRepo(t, badge.Badge{UserID: 1, EmojiID: 10, Description: "old"}))
 
 	if _, err := svc.Update(ctx, 2, badge.Patch{EmojiID: ptr[int64](1)}); !errors.Is(err, badge.ErrNotFound) {
 		t.Fatalf("missing: want ErrNotFound, got %v", err)

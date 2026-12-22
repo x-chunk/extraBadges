@@ -14,7 +14,6 @@ import (
 type Config struct {
 	Addr            string
 	DBPath          string
-	CacheTTL        time.Duration
 	ShutdownTimeout time.Duration
 	AdminToken      string
 	BotToken        string
@@ -26,14 +25,6 @@ type Config struct {
 }
 
 func Load() (Config, error) {
-	ttl, err := time.ParseDuration(getenv("ORBIT_CACHE_TTL", "5m"))
-	if err != nil {
-		adminToken := os.Getenv("ORBIT_ADMIN_TOKEN")
-		if adminToken == "" {
-			return Config{}, errors.New("ORBIT_ADMIN_TOKEN is required")
-		}
-		return Config{}, fmt.Errorf("ORBIT_CACHE_TTL: %w", err)
-	}
 	adminToken := os.Getenv("ORBIT_ADMIN_TOKEN")
 	if adminToken == "" {
 		return Config{}, errors.New("ORBIT_ADMIN_TOKEN is required")
@@ -70,7 +61,6 @@ func Load() (Config, error) {
 	return Config{
 		Addr:            getenv("ORBIT_ADDR", ":8080"),
 		DBPath:          getenv("ORBIT_DB", "orbit.db"),
-		CacheTTL:        ttl,
 		ShutdownTimeout: 10 * time.Second,
 		AdminToken:      adminToken,
 		BotToken:        botToken,

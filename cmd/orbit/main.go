@@ -12,10 +12,8 @@ import (
 	"time"
 
 	"go.mauve.xchunk.org/orbit/internal/badge"
-	"go.mauve.xchunk.org/orbit/internal/client"
 	"go.mauve.xchunk.org/orbit/internal/config"
 	"go.mauve.xchunk.org/orbit/internal/httpapi"
-	"go.mauve.xchunk.org/orbit/internal/storage/cached"
 	"go.mauve.xchunk.org/orbit/internal/storage/sqlite"
 	"go.mauve.xchunk.org/orbit/internal/telegram"
 )
@@ -50,19 +48,13 @@ func run(log *slog.Logger) error {
 	}
 	defer db.Close()
 
-	var repo badge.Repository = db
-	var clients client.Repository = db.Clients()
-	if cfg.CacheTTL > 0 {
-		repo = cached.New(db, cfg.CacheTTL)
-		clients = cached.NewClients(clients, cfg.CacheTTL)
-	}
-	svc := badge.NewService(repo)
+	svc := badge.NewService(db)
 
 	srv := &http.Server{
 		Addr: cfg.Addr,
 		Handler: httpapi.NewRouter(httpapi.Deps{
 			Badges:     svc,
-			Clients:    clients,
+			Clients:    db.Clients(),
 			Log:        log,
 			AdminToken: cfg.AdminToken,
 			VerifyInitData: func(raw string) (int64, error) {
@@ -85,7 +77,7 @@ func run(log *slog.Logger) error {
 
 	errCh := make(chan error, 1)
 	go func() {
-		log.Info("server starting", "addr", cfg.Addr, "db", cfg.DBPath, "cache_ttl", cfg.CacheTTL)
+		log.Info("server starting", "addr", cfg.Addr, "db", cfg.DBPath)
 		errCh <- srv.ListenAndServe()
 	}()
 

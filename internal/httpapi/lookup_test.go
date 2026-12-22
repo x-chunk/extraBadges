@@ -9,7 +9,7 @@ import (
 )
 
 func TestLookup(t *testing.T) {
-	rec := doAuth(t, newRouter(), "POST", "/v1/lookup", `{"ids":[1256738876,42,1256738876,-1]}`, "")
+	rec := doAuth(t, newRouter(t), "POST", "/v1/lookup", `{"ids":[1256738876,42,1256738876,-1]}`, "")
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status = %d; body=%s", rec.Code, rec.Body)
 	}
@@ -29,7 +29,7 @@ func TestLookup(t *testing.T) {
 }
 
 func TestLookupEmpty(t *testing.T) {
-	rec := doAuth(t, newRouter(), "POST", "/v1/lookup", `{"ids":[]}`, "")
+	rec := doAuth(t, newRouter(t), "POST", "/v1/lookup", `{"ids":[]}`, "")
 	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"users":{}`) {
 		t.Fatalf("got %d %s", rec.Code, rec.Body)
 	}
@@ -41,13 +41,13 @@ func TestLookupTooManyIDs(t *testing.T) {
 		ids[i] = fmt.Sprint(i + 1)
 	}
 	body := `{"ids":[` + strings.Join(ids, ",") + `]}`
-	if rec := doAuth(t, newRouter(), "POST", "/v1/lookup", body, ""); rec.Code != http.StatusBadRequest {
+	if rec := doAuth(t, newRouter(t), "POST", "/v1/lookup", body, ""); rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", rec.Code)
 	}
 }
 
 func TestLookupBadJSON(t *testing.T) {
-	if rec := doAuth(t, newRouter(), "POST", "/v1/lookup", `{"ids":"x"}`, ""); rec.Code != http.StatusBadRequest {
+	if rec := doAuth(t, newRouter(t), "POST", "/v1/lookup", `{"ids":"x"}`, ""); rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want 400", rec.Code)
 	}
 }

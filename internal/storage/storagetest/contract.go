@@ -64,7 +64,6 @@ func Run(t *testing.T, newRepo func(t *testing.T) badge.Repository) {
 			t.Fatalf("update missing: want ErrNotFound, got %v", err)
 		}
 		_ = r.Create(ctx, badge.Badge{UserID: 1, EmojiID: 1, Description: "a"})
-		_, _ = r.Get(ctx, 1) // warm any cache
 		if err := r.Update(ctx, badge.Badge{UserID: 1, EmojiID: 5, Description: "b"}); err != nil {
 			t.Fatal(err)
 		}
@@ -76,7 +75,6 @@ func Run(t *testing.T, newRepo func(t *testing.T) badge.Repository) {
 	t.Run("delete", func(t *testing.T) {
 		r := newRepo(t)
 		_ = r.Create(ctx, badge.Badge{UserID: 1, EmojiID: 1, Description: "a"})
-		_, _ = r.Get(ctx, 1)
 		if err := r.Delete(ctx, 1); err != nil {
 			t.Fatal(err)
 		}
@@ -111,7 +109,6 @@ func Run(t *testing.T, newRepo func(t *testing.T) badge.Repository) {
 		for _, id := range []int64{1, 2} {
 			_ = r.Create(ctx, badge.Badge{UserID: id, EmojiID: id * 10, Description: "a"})
 		}
-		_, _ = r.Get(ctx, 1) // warm any cache
 		got, err := r.GetMany(ctx, []int64{1, 2, 3})
 		if err != nil {
 			t.Fatal(err)

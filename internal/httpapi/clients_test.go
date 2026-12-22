@@ -1,17 +1,16 @@
 package httpapi_test
 
 import (
+	"context"
 	"net/http"
 	"testing"
 	"time"
 
-	"go.mauve.xchunk.org/orbit/internal/client"
 	"go.mauve.xchunk.org/orbit/internal/httpapi"
-	"go.mauve.xchunk.org/orbit/internal/storage/memory"
 )
 
 func TestRegisterAndHide(t *testing.T) {
-	h := newRouter()
+	h := newRouter(t)
 	lookup := func() string {
 		t.Helper()
 		return doAuth(t, h, "POST", "/v1/lookup", `{"ids":[5]}`, "").Body.String()
@@ -36,7 +35,7 @@ func TestRegisterAndHide(t *testing.T) {
 }
 
 func TestRegisterRejectsBadInitData(t *testing.T) {
-	h := newRouter()
+	h := newRouter(t)
 	for _, path := range []string{"/v1/clients/register", "/v1/clients/me"} {
 		method := "POST"
 		if path == "/v1/clients/me" {
@@ -52,12 +51,12 @@ func TestRegisterRejectsBadInitData(t *testing.T) {
 }
 
 func TestLookupClientMarkExpires(t *testing.T) {
-	d := deps(seedService())
-	d.Clients = memory.NewClients(
-		client.Client{UserID: 1256738876, LastSeen: testNow.Add(-2 * time.Hour)},
-		client.Client{UserID: 7, LastSeen: testNow.Add(-2 * time.Hour)},
-		client.Client{UserID: 8, LastSeen: testNow.Add(-time.Minute)},
-	)
+	d := deps(t)
+	for id, age := range map[int64]time.Duration{1256738876: 2 * time.Hour, 7: 2 * time.Hour, 8: time.Minute} {
+		if err := d.Clients.Touch(context.Background(), id, testNow.Add(-age)); err != nil {
+			t.Fatal(err)
+		}
+	}
 	rec := doAuth(t, httpapi.NewRouter(d), "POST", "/v1/lookup", `{"ids":[1256738876,7,8]}`, "")
 	want := `{"users":{"1256738876":{"badge":{"emoji_id":5276360730361229322,"description":"seed"}},"8":{"client":true}}}` + "\n"
 	if rec.Body.String() != want {
