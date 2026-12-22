@@ -64,8 +64,7 @@ func run(log *slog.Logger) error {
 		Modules: []module.Module{
 			badges.New(d),
 			clients.New(d, clients.Options{
-				TTL:  cfg.ClientTTL,
-				Mark: clients.Mark{EmojiID: cfg.MarkEmojiID, Text: cfg.MarkText},
+				TTL: cfg.ClientTTL,
 			}),
 			backup.New(d, backup.Options{
 				MaxDataBytes: cfg.BackupMaxBytes,

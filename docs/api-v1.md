@@ -352,8 +352,6 @@ Module settings in v1:
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `modules.clients.mark.emoji_id` | integer, optional | Custom emoji shown as the client mark |
-| `modules.clients.mark.text` | string | Text of the client mark sheet |
 | `modules.backup.max_data_bytes` | integer | Cap on decoded backup `data` |
 
 The response has `ETag` and `Cache-Control: public, max-age=300`. Clients send
@@ -369,10 +367,7 @@ Cache-Control: public, max-age=300
 {
   "modules": {
     "badges": {"version": 1},
-    "clients": {
-      "version": 1,
-      "mark": {"emoji_id": 5368324170671202286, "text": "Mauve user"}
-    },
+    "clients": {"version": 1},
     "backup": {
       "version": 1,
       "max_data_bytes": 524288
@@ -600,9 +595,8 @@ Module `clients`. The client mark tells other Mauve users that a person runs
 Mauve. The "show client mark" setting is on by default and the user can turn it
 off. Mauve sends the mark only while it is on, separately for each account.
 
-The mark's emoji and text are the same for everyone and come from
-`modules.clients.mark` in `/v1/config`
-(`ORBIT_CLIENTS_MARK_EMOJI_ID`, `ORBIT_CLIENTS_MARK_TEXT`).
+The server only knows that a user runs Mauve. How the mark looks, its icon and its
+text, is up to the client.
 
 A mark is visible while it is not hidden and was renewed within
 `ORBIT_CLIENTS_TTL` (default `720h`). An account that stops renewing, for

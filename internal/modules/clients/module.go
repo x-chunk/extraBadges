@@ -11,17 +11,10 @@ import (
 	"go.mauve.xchunk.org/orbit/internal/module"
 )
 
-// Mark is the icon and text shared by every client mark.
-type Mark struct {
-	EmojiID int64  `json:"emoji_id,omitempty"`
-	Text    string `json:"text"`
-}
-
 // Options are the module's settings.
 type Options struct {
 	// TTL is how long a mark stays visible without renewal.
-	TTL  time.Duration
-	Mark Mark
+	TTL time.Duration
 	// Now defaults to time.Now.
 	Now func() time.Time
 }
@@ -46,7 +39,7 @@ func (*Module) Version() int         { return 1 }
 func (*Module) Field() string        { return "client" }
 func (*Module) Migrations() []string { return migrations }
 
-func (m *Module) Config() map[string]any { return map[string]any{"mark": m.opts.Mark} }
+func (*Module) Config() map[string]any { return nil }
 
 func (m *Module) Lookup(ctx context.Context, ids []int64) (map[int64]any, error) {
 	visible, err := m.store.visible(ctx, ids, m.cutoff())

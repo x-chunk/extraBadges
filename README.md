@@ -26,8 +26,6 @@ ORBIT_ADMIN_TOKEN=... ORBIT_BOT_TOKEN=... go run ./cmd/orbit serve
 | `ORBIT_INITDATA_MAX_AGE`      | `24h`           | максимальный возраст `auth_date` в `initData`       |
 | `ORBIT_TOKEN_TTL`             | `720h`          | срок жизни токена Orbit                             |
 | `ORBIT_CLIENTS_TTL`           | `720h`          | срок жизни метки клиента без продления              |
-| `ORBIT_CLIENTS_MARK_EMOJI_ID` | —               | значок метки клиента                                |
-| `ORBIT_CLIENTS_MARK_TEXT`     | `Mauve user`    | текст метки клиента                                 |
 | `ORBIT_BACKUP_MAX_BYTES`      | `524288`        | потолок данных одного бэкапа в байтах, не больше `783360` |
 | `ORBIT_DISABLED_MODULES`      | —               | id выключенных модулей через запятую                |
 | `ORBIT_TRUSTED_PROXIES`       | —               | CIDR прокси через запятую, чьему `X-Real-IP` верить |
@@ -54,8 +52,8 @@ docker compose up --build
 
 1. Сделать копию базы.
 2. Переименовать переменные в `.env`: `EXTRABADGES_…` → `ORBIT_…`,
-   `EXTRABADGES_CLIENT_TTL` → `ORBIT_CLIENTS_TTL`, `EXTRABADGES_MARK_…` →
-   `ORBIT_CLIENTS_MARK_…`. `EXTRABADGES_CACHE_TTL` больше нет.
+   `EXTRABADGES_CLIENT_TTL` → `ORBIT_CLIENTS_TTL`. `EXTRABADGES_CACHE_TTL` и
+   `EXTRABADGES_MARK_…` больше нет: вид метки выбирает клиент.
 3. Указать старый файл базы: в Docker — `ORBIT_DB=/data/extrabadges.db`. Без
    этого сервер молча начнёт с пустой `orbit.db`.
 

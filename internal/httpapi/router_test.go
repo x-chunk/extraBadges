@@ -31,9 +31,8 @@ func newServerOn(t *testing.T, d *sql.DB) *orbittest.Server {
 	t.Helper()
 	var s *orbittest.Server
 	s = orbittest.New(t, d, badges.New(d), clients.New(d, clients.Options{
-		TTL:  time.Hour,
-		Mark: clients.Mark{EmojiID: 5368324170671202286, Text: "Mauve user"},
-		Now:  func() time.Time { return s.Now },
+		TTL: time.Hour,
+		Now: func() time.Time { return s.Now },
 	}))
 	return s
 }

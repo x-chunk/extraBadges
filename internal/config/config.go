@@ -20,8 +20,6 @@ type Config struct {
 	TokenTTL        time.Duration
 	ClientTTL       time.Duration
 	InitDataMaxAge  time.Duration
-	MarkEmojiID     int64
-	MarkText        string
 	TrustedProxies  []netip.Prefix
 	DisabledModules []string
 	BackupMaxBytes  int
@@ -52,12 +50,6 @@ func Load() (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	var markEmojiID int64
-	if v := os.Getenv("ORBIT_CLIENTS_MARK_EMOJI_ID"); v != "" {
-		if markEmojiID, err = strconv.ParseInt(v, 10, 64); err != nil || markEmojiID <= 0 {
-			return Config{}, errors.New("ORBIT_CLIENTS_MARK_EMOJI_ID must be a positive integer")
-		}
-	}
 	var trustedProxies []netip.Prefix
 	for _, v := range list("ORBIT_TRUSTED_PROXIES") {
 		p, err := netip.ParsePrefix(v)
@@ -79,8 +71,6 @@ func Load() (Config, error) {
 		TokenTTL:        tokenTTL,
 		ClientTTL:       clientTTL,
 		InitDataMaxAge:  initDataMaxAge,
-		MarkEmojiID:     markEmojiID,
-		MarkText:        getenv("ORBIT_CLIENTS_MARK_TEXT", "Mauve user"),
 		TrustedProxies:  trustedProxies,
 		DisabledModules: list("ORBIT_DISABLED_MODULES"),
 		BackupMaxBytes:  backupMaxBytes,
