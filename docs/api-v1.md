@@ -166,6 +166,7 @@ the same group share a bucket.
 
 - A limited request gets `429 rate_limited` with `Retry-After` set to the
   whole number of seconds until a token is free.
+- An IPv6 client is counted by its /64 network, not by its single address.
 - Behind a reverse proxy the client IP comes from `X-Real-IP`, but only when
   the connection comes from a network listed in `ORBIT_TRUSTED_PROXIES`.
 - Defaults are server settings and may change without a contract change.

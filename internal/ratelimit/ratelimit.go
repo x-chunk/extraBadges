@@ -106,7 +106,7 @@ func (l *Limiter) reserve(key string) time.Duration {
 	return wait
 }
 
-// ClientIP returns the address a request came from. When the connection comes
+// ClientIP returns the address a request came from, as a rate limit key. When the connection comes
 // from a trusted proxy, the proxy-supplied X-Real-IP header wins.
 func ClientIP(r *http.Request, trusted []netip.Prefix) string {
 	ip, _, err := net.SplitHostPort(r.RemoteAddr)
@@ -123,9 +123,18 @@ func ClientIP(r *http.Request, trusted []netip.Prefix) string {
 			continue
 		}
 		if real, err := netip.ParseAddr(strings.TrimSpace(r.Header.Get("X-Real-IP"))); err == nil {
-			return real.Unmap().String()
+			return network(real.Unmap())
 		}
 		break
 	}
-	return addr.String()
+	return network(addr)
+}
+
+// network returns an IPv4 address as is and the /64 of an IPv6 one: a single
+// subscriber gets at least that much, so its addresses are free to rotate.
+func network(addr netip.Addr) string {
+	if addr.Is4() {
+		return addr.String()
+	}
+	return netip.PrefixFrom(addr.WithZone(""), 64).Masked().String()
 }

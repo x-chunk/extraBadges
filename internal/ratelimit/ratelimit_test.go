@@ -4,6 +4,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"testing"
 	"time"
 
@@ -63,5 +64,27 @@ func TestSweep(t *testing.T) {
 	_ = l.Take(httptest.NewRecorder(), "b")
 	if len(l.buckets) != 1 {
 		t.Fatalf("%d buckets, want the idle one swept", len(l.buckets))
+	}
+}
+
+func TestClientIP(t *testing.T) {
+	trusted := []netip.Prefix{netip.MustParsePrefix("fd00::1/128"), netip.MustParsePrefix("172.16.0.0/12")}
+	for _, tt := range []struct{ remote, realIP, want string }{
+		{"10.0.0.1:1", "", "10.0.0.1"},
+		{"[::ffff:10.0.0.1]:1", "", "10.0.0.1"},
+		{"[2001:db8:1:2:3:4:5:6]:1", "", "2001:db8:1:2::/64"},
+		{"[2001:db8:1:2::9]:1", "", "2001:db8:1:2::/64"},
+		{"[2001:db8:1:3::9]:1", "", "2001:db8:1:3::/64"},
+		{"[fe80::1%eth0]:1", "", "fe80::/64"},
+		{"172.17.0.1:1", "2001:db8:1:2::9", "2001:db8:1:2::/64"},
+		{"[fd00::1]:1", "1.1.1.1", "1.1.1.1"},
+		{"[fd00::2]:1", "1.1.1.1", "fd00::/64"},
+	} {
+		r := httptest.NewRequest("GET", "/", nil)
+		r.RemoteAddr = tt.remote
+		r.Header.Set("X-Real-IP", tt.realIP)
+		if got := ClientIP(r, trusted); got != tt.want {
+			t.Errorf("ClientIP(%s, %q) = %s, want %s", tt.remote, tt.realIP, got, tt.want)
+		}
 	}
 }
