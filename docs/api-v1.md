@@ -5,7 +5,7 @@ document is the v1 contract between the Orbit server and the Mauve client: the
 server (`go.mauve.xchunk.org/orbit`) and Mauve 1.0 are both implemented against
 it, and nothing outside it may be assumed by either side.
 
-Status: draft, under review by the owner.
+Status: accepted on December 22, 2026.
 
 ## Overview
 
