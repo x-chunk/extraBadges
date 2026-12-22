@@ -13,7 +13,7 @@ func TestDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Addr != ":8080" || cfg.DBPath != "orbit.db" {
+	if cfg.Addr != ":8080" || cfg.DBPath != "orbit.db" || cfg.TokenTTL != 720*time.Hour {
 		t.Fatalf("defaults = %+v", cfg)
 	}
 }

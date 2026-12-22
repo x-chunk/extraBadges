@@ -17,6 +17,7 @@ type Config struct {
 	ShutdownTimeout time.Duration
 	AdminToken      string
 	BotToken        string
+	TokenTTL        time.Duration
 	ClientTTL       time.Duration
 	InitDataMaxAge  time.Duration
 	MarkEmojiID     int64
@@ -32,6 +33,10 @@ func Load() (Config, error) {
 	botToken := os.Getenv("ORBIT_BOT_TOKEN")
 	if botToken == "" {
 		return Config{}, errors.New("ORBIT_BOT_TOKEN is required")
+	}
+	tokenTTL, err := duration("ORBIT_TOKEN_TTL", "720h")
+	if err != nil {
+		return Config{}, err
 	}
 	clientTTL, err := duration("ORBIT_CLIENTS_TTL", "720h")
 	if err != nil {
@@ -64,6 +69,7 @@ func Load() (Config, error) {
 		ShutdownTimeout: 10 * time.Second,
 		AdminToken:      adminToken,
 		BotToken:        botToken,
+		TokenTTL:        tokenTTL,
 		ClientTTL:       clientTTL,
 		InitDataMaxAge:  initDataMaxAge,
 		MarkEmojiID:     markEmojiID,

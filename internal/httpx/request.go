@@ -25,6 +25,21 @@ func RequestID(ctx context.Context) string {
 	return ""
 }
 
+// SetUserID records the user a request was authorized for.
+func SetUserID(ctx context.Context, userID int64) {
+	if info, ok := ctx.Value(requestKey{}).(*requestInfo); ok {
+		info.userID = userID
+	}
+}
+
+// UserID returns the verified user of a request to a module.User route.
+func UserID(ctx context.Context) int64 {
+	if info, ok := ctx.Value(requestKey{}).(*requestInfo); ok {
+		return info.userID
+	}
+	return 0
+}
+
 // WithRequest gives each request an ID and logs it when it is done. The log
 // holds the route pattern instead of the path, and never a body or a header.
 func WithRequest(log *slog.Logger, next http.Handler) http.Handler {

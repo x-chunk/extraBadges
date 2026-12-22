@@ -28,6 +28,8 @@ type Access int
 const (
 	// Admin routes need the admin token.
 	Admin Access = iota + 1
+	// User routes need an Orbit token; httpx.UserID tells whose it is.
+	User
 )
 
 // Route is an endpoint of a module. The core checks access and rate limits

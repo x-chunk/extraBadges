@@ -4,6 +4,7 @@ package orbittest
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"log/slog"
 	"net/http"
@@ -71,7 +72,8 @@ func NewWith(t *testing.T, d *sql.DB, change func(*httpapi.Deps), modules ...mod
 			}
 			return strconv.ParseInt(id, 10, 64)
 		},
-		Now: func() time.Time { return s.Now },
+		TokenTTL: 30 * 24 * time.Hour,
+		Now:      func() time.Time { return s.Now },
 	}
 	change(&deps)
 	h, err := httpapi.New(context.Background(), deps)
@@ -115,6 +117,25 @@ func (s *Server) Do(method, path, token, body string) Response {
 		r.Header.Set("Authorization", "Bearer "+token)
 	}
 	return s.Send(r)
+}
+
+// Login returns a fresh token for userID.
+func (s *Server) Login(userID int64) string {
+	s.t.Helper()
+	return s.LoginWith(userID, "")
+}
+
+// LoginWith logs in while sending an old token.
+func (s *Server) LoginWith(userID int64, old string) string {
+	s.t.Helper()
+	rec := s.Do("POST", "/v1/auth/login", old, `{"init_data":"user:`+strconv.FormatInt(userID, 10)+`"}`)
+	var got struct {
+		Token string `json:"token"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil || got.Token == "" {
+		s.t.Fatalf("login: got %d %s", rec.Code, rec.Body)
+	}
+	return got.Token
 }
 
 // Admin sends a request with the admin token.

@@ -68,6 +68,7 @@ func run(log *slog.Logger) error {
 		VerifyInitData: func(raw string) (int64, error) {
 			return telegram.ValidateInitData(raw, cfg.BotToken, cfg.InitDataMaxAge)
 		},
+		TokenTTL:       cfg.TokenTTL,
 		ClientTTL:      cfg.ClientTTL,
 		Mark:           httpapi.ClientMark{EmojiID: cfg.MarkEmojiID, Text: cfg.MarkText},
 		Limits:         ratelimit.Default(),

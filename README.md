@@ -21,6 +21,7 @@ ORBIT_ADMIN_TOKEN=... ORBIT_BOT_TOKEN=... go run ./cmd/orbit serve
 | `ORBIT_ADDR`             | `:8080`           | адрес HTTP-сервера                                   |
 | `ORBIT_DB`               | `orbit.db`  | путь к файлу SQLite (создаётся сам)                  |
 | `ORBIT_CLIENTS_TTL`       | `720h`            | срок жизни метки клиента без продления               |
+| `ORBIT_TOKEN_TTL` | `720h` | срок жизни токена Orbit |
 | `ORBIT_INITDATA_MAX_AGE` | `24h`             | максимальный возраст `auth_date` в `initData`        |
 | `ORBIT_CLIENTS_MARK_EMOJI_ID`    | —                 | значок метки клиента                                 |
 | `ORBIT_CLIENTS_MARK_TEXT`        | `Mauve user` | текст метки клиента                                  |
@@ -103,6 +104,7 @@ internal/client              метка клиента, интерфейс Repos
 internal/storage/sqlite      SQLite-хранилище меток
 internal/db                  SQLite (modernc.org/sqlite, без cgo) и миграции по модулям
 internal/ratelimit           лимиты запросов
+internal/auth                токены Orbit
 internal/telegram            проверка Telegram initData
 internal/orbittest           сервер для тестов
 internal/config              конфигурация из env

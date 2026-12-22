@@ -10,6 +10,7 @@ import (
 	"net/netip"
 	"time"
 
+	"go.mauve.xchunk.org/orbit/internal/auth"
 	"go.mauve.xchunk.org/orbit/internal/client"
 	"go.mauve.xchunk.org/orbit/internal/db"
 	"go.mauve.xchunk.org/orbit/internal/httpx"
@@ -32,6 +33,8 @@ type Deps struct {
 	AdminToken string
 	// VerifyInitData returns the user ID vouched for by Telegram initData.
 	VerifyInitData func(raw string) (int64, error)
+	// TokenTTL is how long a login lasts.
+	TokenTTL time.Duration
 	// ClientTTL is how long a client mark stays visible without renewal.
 	ClientTTL time.Duration
 	// Mark is served to clients by GET /v1/config.
@@ -45,7 +48,10 @@ type Deps struct {
 
 type server struct {
 	Deps
-	public, auth *ratelimit.Limiter
+	tokens *auth.Tokens
+
+	public, authLimit *ratelimit.Limiter // keyed by IP
+	perUser           *ratelimit.Limiter // keyed by user ID
 }
 
 // New migrates the database and builds the HTTP routes.
@@ -58,10 +64,16 @@ func New(ctx context.Context, d Deps) (http.Handler, error) {
 			return nil, err
 		}
 	}
+	tokens, err := auth.NewTokens(ctx, d.DB, d.TokenTTL, d.Now)
+	if err != nil {
+		return nil, err
+	}
 	s := &server{
-		Deps:   d,
-		public: ratelimit.New(d.Limits.Public, d.Now),
-		auth:   ratelimit.New(d.Limits.Auth, d.Now),
+		Deps:      d,
+		tokens:    tokens,
+		public:    ratelimit.New(d.Limits.Public, d.Now),
+		authLimit: ratelimit.New(d.Limits.Auth, d.Now),
+		perUser:   ratelimit.New(d.Limits.User, d.Now),
 	}
 	return s.routes()
 }
@@ -75,10 +87,12 @@ func (s *server) routes() (http.Handler, error) {
 	// in plain text.
 	handle("/", unknownEndpoint)
 	handle("GET /healthz", health)
+	handle("POST /v1/auth/login", s.perIP(s.authLimit, s.login))
+	handle("DELETE /v1/auth/session", s.user(s.logout))
 	handle("GET /v1/config", s.perIP(s.public, s.config))
 	handle("POST /v1/lookup", s.perIP(s.public, s.lookup))
-	handle("POST /v1/clients/register", s.perIP(s.auth, s.registerClient))
-	handle("DELETE /v1/clients/me", s.perIP(s.auth, s.hideClient))
+	handle("POST /v1/clients/register", s.perIP(s.authLimit, s.registerClient))
+	handle("DELETE /v1/clients/me", s.perIP(s.authLimit, s.hideClient))
 	handle("/v1/admin/", s.admin(unknownEndpoint))
 
 	for _, m := range s.Modules {
@@ -86,6 +100,8 @@ func (s *server) routes() (http.Handler, error) {
 			switch r.Access {
 			case module.Admin:
 				handle(r.Pattern, s.admin(r.Handler))
+			case module.User:
+				handle(r.Pattern, s.user(r.Handler))
 			default:
 				return nil, fmt.Errorf("module %s: route %q has no access rule", m.ID(), r.Pattern)
 			}
