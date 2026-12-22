@@ -11,9 +11,11 @@ import (
 	"syscall"
 	"time"
 
-	"go.mauve.xchunk.org/orbit/internal/badge"
 	"go.mauve.xchunk.org/orbit/internal/config"
+	"go.mauve.xchunk.org/orbit/internal/db"
 	"go.mauve.xchunk.org/orbit/internal/httpapi"
+	"go.mauve.xchunk.org/orbit/internal/module"
+	"go.mauve.xchunk.org/orbit/internal/modules/badges"
 	"go.mauve.xchunk.org/orbit/internal/ratelimit"
 	"go.mauve.xchunk.org/orbit/internal/storage/sqlite"
 	"go.mauve.xchunk.org/orbit/internal/telegram"
@@ -43,37 +45,46 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
-	db, err := sqlite.Open(context.Background(), cfg.DBPath)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	d, err := db.Open(ctx, cfg.DBPath)
 	if err != nil {
 		return err
 	}
-	defer db.Close()
-
-	svc := badge.NewService(db)
+	defer d.Close()
+	clients, err := sqlite.NewClients(ctx, d)
+	if err != nil {
+		return err
+	}
+	handler, err := httpapi.New(ctx, httpapi.Deps{
+		DB: d,
+		Modules: []module.Module{
+			badges.New(d),
+		},
+		Clients:    clients,
+		Log:        log,
+		AdminToken: cfg.AdminToken,
+		VerifyInitData: func(raw string) (int64, error) {
+			return telegram.ValidateInitData(raw, cfg.BotToken, cfg.InitDataMaxAge)
+		},
+		ClientTTL:      cfg.ClientTTL,
+		Mark:           httpapi.ClientMark{EmojiID: cfg.MarkEmojiID, Text: cfg.MarkText},
+		Limits:         ratelimit.Default(),
+		TrustedProxies: cfg.TrustedProxies,
+	})
+	if err != nil {
+		return err
+	}
 
 	srv := &http.Server{
-		Addr: cfg.Addr,
-		Handler: httpapi.NewRouter(httpapi.Deps{
-			Badges:     svc,
-			Clients:    db.Clients(),
-			Log:        log,
-			AdminToken: cfg.AdminToken,
-			VerifyInitData: func(raw string) (int64, error) {
-				return telegram.ValidateInitData(raw, cfg.BotToken, cfg.InitDataMaxAge)
-			},
-			ClientTTL:      cfg.ClientTTL,
-			Mark:           httpapi.ClientMark{EmojiID: cfg.MarkEmojiID, Text: cfg.MarkText},
-			Limits:         ratelimit.Default(),
-			TrustedProxies: cfg.TrustedProxies,
-		}),
+		Addr:              cfg.Addr,
+		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,
 		WriteTimeout:      10 * time.Second,
 		IdleTimeout:       60 * time.Second,
 	}
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 
 	errCh := make(chan error, 1)
 	go func() {

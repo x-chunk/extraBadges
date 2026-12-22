@@ -95,12 +95,16 @@ docker compose up --build
 
 ```
 cmd/orbit              точка входа, graceful shutdown
-internal/badge               доменная модель бейджа, валидация, сервис, интерфейс Repository
+internal/httpapi             ядро: роутинг, доступ, лимиты, lookup
+internal/httpx               формат ошибок, разбор JSON, журнал запросов
+internal/module              интерфейс модуля
+internal/modules/badges      модуль бейджей
 internal/client              метка клиента, интерфейс Repository
+internal/storage/sqlite      SQLite-хранилище меток
+internal/db                  SQLite (modernc.org/sqlite, без cgo) и миграции по модулям
+internal/ratelimit           лимиты запросов
 internal/telegram            проверка Telegram initData
-internal/storage/sqlite      SQLite-хранилище и миграции (modernc.org/sqlite, без cgo)
-internal/storage/storagetest общие контрактные тесты для всех Repository
-internal/httpapi             HTTP-хендлеры и роутинг
+internal/orbittest           сервер для тестов
 internal/config              конфигурация из env
 ```
 

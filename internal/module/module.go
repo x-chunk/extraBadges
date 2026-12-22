@@ -1,0 +1,39 @@
+// Package module defines what a feature plugs into the Orbit core. A new
+// feature is a new package under internal/modules and one line in cmd/orbit.
+package module
+
+import (
+	"context"
+
+	"go.mauve.xchunk.org/orbit/internal/httpx"
+)
+
+// Module is one server-side feature of Mauve.
+type Module interface {
+	// ID is the module's stable name in the API.
+	ID() string
+	// Migrations build the module's tables, see db.Migrate.
+	Migrations() []string
+	Routes() []Route
+	// Field is the key of the module's data about a user in API responses.
+	Field() string
+	// Lookup returns what everyone may see about the given users, leaving out
+	// those with nothing to show. IDs are positive and unique.
+	Lookup(ctx context.Context, ids []int64) (map[int64]any, error)
+}
+
+// Access is who may call a route.
+type Access int
+
+const (
+	// Admin routes need the admin token.
+	Admin Access = iota + 1
+)
+
+// Route is an endpoint of a module. The core checks access and rate limits
+// before the handler runs.
+type Route struct {
+	Pattern string
+	Access  Access
+	Handler httpx.HandlerFunc
+}

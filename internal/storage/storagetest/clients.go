@@ -1,3 +1,4 @@
+// Package storagetest holds a behavioural test suite every client.Repository must pass.
 package storagetest
 
 import (

@@ -1,3 +1,4 @@
+// Package sqlite stores client marks in SQLite.
 package sqlite
 
 import (
@@ -8,18 +9,31 @@ import (
 	"time"
 
 	"go.mauve.xchunk.org/orbit/internal/client"
+	"go.mauve.xchunk.org/orbit/internal/db"
 )
 
-// Clients is a SQLite-backed client.Repository sharing the badge database.
+// Clients is a SQLite-backed client.Repository.
 type Clients struct {
 	db *sql.DB
 }
 
 var _ client.Repository = (*Clients)(nil)
 
-// Clients returns the client repository backed by the same database.
-func (r *Repository) Clients() *Clients {
-	return &Clients{db: r.db}
+// Append only: never edit a migration that has shipped.
+var clientMigrations = []string{
+	`CREATE TABLE clients (
+		user_id   INTEGER PRIMARY KEY,
+		last_seen TEXT    NOT NULL,
+		hidden    INTEGER NOT NULL DEFAULT 0
+	)`,
+}
+
+// NewClients migrates and returns the client repository.
+func NewClients(ctx context.Context, d *sql.DB) (*Clients, error) {
+	if err := db.Migrate(ctx, d, "clients", clientMigrations); err != nil {
+		return nil, err
+	}
+	return &Clients{db: d}, nil
 }
 
 func (r *Clients) Touch(ctx context.Context, userID int64, now time.Time) error {
