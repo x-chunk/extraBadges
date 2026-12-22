@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"maps"
 	"net/http"
 
 	"go.mauve.xchunk.org/orbit/internal/db"
@@ -38,4 +39,39 @@ func (s *server) deleteUser(w http.ResponseWriter, r *http.Request, userID int64
 	}
 	w.WriteHeader(http.StatusNoContent)
 	return nil
+}
+
+// adminGetUser collects what each module holds about a user.
+func (s *server) adminGetUser(w http.ResponseWriter, r *http.Request) error {
+	id, err := httpx.PathUserID(r)
+	if err != nil {
+		return err
+	}
+	live, err := s.tokens.CountLive(r.Context(), id)
+	if err != nil {
+		return err
+	}
+	out := map[string]any{"user_id": id, "tokens": map[string]int64{"live": live}}
+	for _, m := range s.Modules {
+		if out[m.Field()], err = m.User(r.Context(), id); err != nil {
+			return err
+		}
+	}
+	return httpx.WriteJSON(w, http.StatusOK, out)
+}
+
+func (s *server) adminStats(w http.ResponseWriter, r *http.Request) error {
+	users, err := s.tokens.CountUsers(r.Context())
+	if err != nil {
+		return err
+	}
+	out := map[string]int64{"users_with_live_tokens": users}
+	for _, m := range s.Modules {
+		stats, err := m.Stats(r.Context())
+		if err != nil {
+			return err
+		}
+		maps.Copy(out, stats)
+	}
+	return httpx.WriteJSON(w, http.StatusOK, out)
 }

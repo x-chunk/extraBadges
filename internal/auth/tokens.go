@@ -104,6 +104,28 @@ func (t *Tokens) Revoke(ctx context.Context, token string) error {
 	return nil
 }
 
+// CountLive returns how many live tokens a user has.
+func (t *Tokens) CountLive(ctx context.Context, userID int64) (int64, error) {
+	var n int64
+	err := t.db.QueryRowContext(ctx, `SELECT count(*) FROM tokens WHERE user_id = ? AND expires_at > ?`,
+		userID, t.now().Unix()).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count tokens: %w", err)
+	}
+	return n, nil
+}
+
+// CountUsers returns how many users have a live token.
+func (t *Tokens) CountUsers(ctx context.Context) (int64, error) {
+	var n int64
+	err := t.db.QueryRowContext(ctx, `SELECT count(DISTINCT user_id) FROM tokens WHERE expires_at > ?`,
+		t.now().Unix()).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count users: %w", err)
+	}
+	return n, nil
+}
+
 // DeleteUser revokes every token of a user as part of tx.
 func (t *Tokens) DeleteUser(ctx context.Context, tx *sql.Tx, userID int64) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM tokens WHERE user_id = ?`, userID); err != nil {

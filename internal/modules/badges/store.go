@@ -89,6 +89,14 @@ func (s *Store) List(ctx context.Context) ([]Badge, error) {
 	return out, nil
 }
 
+func (s *Store) Count(ctx context.Context) (int64, error) {
+	var n int64
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM badges`).Scan(&n); err != nil {
+		return 0, fmt.Errorf("count badges: %w", err)
+	}
+	return n, nil
+}
+
 func (s *Store) Create(ctx context.Context, b Badge) error {
 	res, err := s.db.ExecContext(ctx,
 		`INSERT INTO badges (user_id, emoji_id, description) VALUES (?, ?, ?) ON CONFLICT(user_id) DO NOTHING`,

@@ -26,6 +26,11 @@ type Module interface {
 	// Lookup returns what everyone may see about the given users, leaving out
 	// those with nothing to show. IDs are positive and unique.
 	Lookup(ctx context.Context, ids []int64) (map[int64]any, error)
+	// User returns what the admin sees about a user, or nil if the module
+	// knows nothing about them.
+	User(ctx context.Context, userID int64) (any, error)
+	// Stats returns totals for the admin, with no per-user data.
+	Stats(ctx context.Context) (map[string]int64, error)
 	// DeleteUser erases everything the module holds about a user. The core
 	// runs it for all modules in one transaction, so it must use tx only.
 	DeleteUser(ctx context.Context, tx *sql.Tx, userID int64) error

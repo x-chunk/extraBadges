@@ -63,6 +63,23 @@ func (m *Module) Lookup(ctx context.Context, ids []int64) (map[int64]any, error)
 // cutoff is the time after which a mark must have been renewed to be visible.
 func (m *Module) cutoff() time.Time { return m.opts.Now().Add(-m.opts.TTL) }
 
+func (m *Module) User(ctx context.Context, userID int64) (any, error) {
+	c, err := m.store.get(ctx, userID)
+	if c == nil || err != nil {
+		return nil, err
+	}
+	return struct {
+		LastSeen time.Time `json:"last_seen"`
+		Hidden   bool      `json:"hidden"`
+		Visible  bool      `json:"visible"`
+	}{c.lastSeen, c.hidden, !c.hidden && c.lastSeen.Unix() > m.cutoff().Unix()}, nil
+}
+
+func (m *Module) Stats(ctx context.Context) (map[string]int64, error) {
+	n, err := m.store.countVisible(ctx, m.cutoff())
+	return map[string]int64{"visible_client_marks": n}, err
+}
+
 func (*Module) DeleteUser(ctx context.Context, tx *sql.Tx, userID int64) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM clients WHERE user_id = ?`, userID)
 	return err

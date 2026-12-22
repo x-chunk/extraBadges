@@ -87,3 +87,26 @@ func TestDeleteMeSharesTheLoginLimit(t *testing.T) {
 	})
 	s.Do("DELETE", "/v1/me", s.Login(1), "").WantError(429, "rate_limited")
 }
+
+func TestAdminUser(t *testing.T) {
+	s := newServer(t)
+	token := fill(s)
+	s.Admin("GET", "/v1/admin/users/1", "").Want(200, `{"badge":{"emoji_id":2,"description":""},`+
+		`"client":{"last_seen":"2026-12-22T10:00:00Z","hidden":false,"visible":true},"tokens":{"live":1},"user_id":1}`)
+	s.Do("DELETE", "/v1/clients/me", token, "").Want(204, "")
+	s.Now = s.Now.Add(30 * 24 * time.Hour)
+	s.Admin("GET", "/v1/admin/users/1", "").Want(200, `{"badge":{"emoji_id":2,"description":""},`+
+		`"client":{"last_seen":"2026-12-22T10:00:00Z","hidden":true,"visible":false},"tokens":{"live":0},"user_id":1}`)
+	s.Admin("GET", "/v1/admin/users/42", "").Want(200, `{"badge":null,"client":null,"tokens":{"live":0},"user_id":42}`)
+	s.Admin("GET", "/v1/admin/users/x", "").WantError(400, "invalid_request")
+}
+
+func TestAdminStats(t *testing.T) {
+	s := newServer(t)
+	s.Admin("GET", "/v1/admin/stats", "").Want(200, `{"badges":0,"users_with_live_tokens":0,"visible_client_marks":0}`)
+	fill(s)
+	s.Login(1)
+	s.Admin("GET", "/v1/admin/stats", "").Want(200, `{"badges":2,"users_with_live_tokens":2,"visible_client_marks":2}`)
+	s.Now = s.Now.Add(30 * 24 * time.Hour)
+	s.Admin("GET", "/v1/admin/stats", "").Want(200, `{"badges":2,"users_with_live_tokens":0,"visible_client_marks":0}`)
+}

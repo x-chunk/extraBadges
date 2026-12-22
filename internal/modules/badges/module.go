@@ -38,6 +38,22 @@ func (m *Module) Lookup(ctx context.Context, ids []int64) (map[int64]any, error)
 	return out, nil
 }
 
+func (m *Module) User(ctx context.Context, userID int64) (any, error) {
+	b, err := m.store.Get(ctx, userID)
+	if errors.Is(err, ErrNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return b.look, nil
+}
+
+func (m *Module) Stats(ctx context.Context) (map[string]int64, error) {
+	n, err := m.store.Count(ctx)
+	return map[string]int64{"badges": n}, err
+}
+
 func (*Module) DeleteUser(ctx context.Context, tx *sql.Tx, userID int64) error {
 	_, err := tx.ExecContext(ctx, `DELETE FROM badges WHERE user_id = ?`, userID)
 	return err

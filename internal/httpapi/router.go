@@ -97,6 +97,8 @@ func (s *server) routes() (http.Handler, error) {
 	handle("GET /v1/config", s.perIP(s.public, s.config))
 	handle("POST /v1/lookup", s.perIP(s.public, s.lookup))
 	handle("/v1/admin/", s.admin(unknownEndpoint))
+	handle("GET /v1/admin/stats", s.admin(s.adminStats))
+	handle("GET /v1/admin/users/{user_id}", s.admin(s.adminGetUser))
 	handle("DELETE /v1/admin/users/{user_id}", s.admin(s.adminDeleteUser))
 	handle("GET /v1/admin/features", s.admin(s.listFeatures))
 	handle("PUT /v1/admin/features/{feature_id}", s.admin(s.putFeature))

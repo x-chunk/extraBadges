@@ -3,6 +3,7 @@ package clients
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -49,6 +50,38 @@ func (s *store) hide(ctx context.Context, userID int64) error {
 		return fmt.Errorf("hide client: %w", err)
 	}
 	return nil
+}
+
+type client struct {
+	lastSeen time.Time
+	hidden   bool
+}
+
+// get returns the user's record, or nil if there is none.
+func (s *store) get(ctx context.Context, userID int64) (*client, error) {
+	var (
+		c        client
+		lastSeen int64
+	)
+	err := s.db.QueryRowContext(ctx, `SELECT last_seen, hidden FROM clients WHERE user_id = ?`, userID).
+		Scan(&lastSeen, &c.hidden)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("get client: %w", err)
+	}
+	c.lastSeen = time.Unix(lastSeen, 0).UTC()
+	return &c, nil
+}
+
+func (s *store) countVisible(ctx context.Context, cutoff time.Time) (int64, error) {
+	var n int64
+	err := s.db.QueryRowContext(ctx, `SELECT count(*) FROM clients WHERE hidden = 0 AND last_seen > ?`, cutoff.Unix()).Scan(&n)
+	if err != nil {
+		return 0, fmt.Errorf("count clients: %w", err)
+	}
+	return n, nil
 }
 
 // visible returns which of ids have a mark renewed after cutoff.
