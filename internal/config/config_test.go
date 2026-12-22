@@ -115,3 +115,20 @@ func TestDisabledModules(t *testing.T) {
 		t.Fatalf("disabled = %q, %v", cfg.DisabledModules, err)
 	}
 }
+
+func TestBackupMaxBytes(t *testing.T) {
+	setRequired(t)
+	for value, want := range map[string]int{"": 512 << 10, "1000": 1000, "783360": 765 << 10} {
+		t.Setenv("ORBIT_BACKUP_MAX_BYTES", value)
+		cfg, err := Load()
+		if err != nil || cfg.BackupMaxBytes != want {
+			t.Errorf("%q: got %d, %v, want %d", value, cfg.BackupMaxBytes, err, want)
+		}
+	}
+	for _, bad := range []string{"0", "-1", "512KiB", "783361"} {
+		t.Setenv("ORBIT_BACKUP_MAX_BYTES", bad)
+		if _, err := Load(); err == nil {
+			t.Errorf("%q: expected error", bad)
+		}
+	}
+}

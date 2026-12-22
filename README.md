@@ -28,6 +28,7 @@ ORBIT_ADMIN_TOKEN=... ORBIT_BOT_TOKEN=... go run ./cmd/orbit serve
 | `ORBIT_CLIENTS_TTL`           | `720h`          | срок жизни метки клиента без продления              |
 | `ORBIT_CLIENTS_MARK_EMOJI_ID` | —               | значок метки клиента                                |
 | `ORBIT_CLIENTS_MARK_TEXT`     | `Mauve user`    | текст метки клиента                                 |
+| `ORBIT_BACKUP_MAX_BYTES`      | `524288`        | потолок данных одного бэкапа в байтах, не больше `783360` |
 | `ORBIT_DISABLED_MODULES`      | —               | id выключенных модулей через запятую                |
 | `ORBIT_TRUSTED_PROXIES`       | —               | CIDR прокси через запятую, чьему `X-Real-IP` верить |
 

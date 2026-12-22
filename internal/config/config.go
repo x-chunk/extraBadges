@@ -24,7 +24,12 @@ type Config struct {
 	MarkText        string
 	TrustedProxies  []netip.Prefix
 	DisabledModules []string
+	BackupMaxBytes  int
 }
+
+// maxBackupBytes is the most data that still fits, in base64 and with the rest
+// of the envelope, into the 1 MiB body cap of PUT /v1/backup.
+const maxBackupBytes = 765 << 10
 
 func Load() (Config, error) {
 	adminToken := os.Getenv("ORBIT_ADMIN_TOKEN")
@@ -61,6 +66,10 @@ func Load() (Config, error) {
 		}
 		trustedProxies = append(trustedProxies, p.Masked())
 	}
+	backupMaxBytes, err := strconv.Atoi(getenv("ORBIT_BACKUP_MAX_BYTES", "524288"))
+	if err != nil || backupMaxBytes <= 0 || backupMaxBytes > maxBackupBytes {
+		return Config{}, fmt.Errorf("ORBIT_BACKUP_MAX_BYTES must be an integer from 1 to %d", maxBackupBytes)
+	}
 	return Config{
 		Addr:            getenv("ORBIT_ADDR", ":8080"),
 		DBPath:          getenv("ORBIT_DB", "orbit.db"),
@@ -74,6 +83,7 @@ func Load() (Config, error) {
 		MarkText:        getenv("ORBIT_CLIENTS_MARK_TEXT", "Mauve user"),
 		TrustedProxies:  trustedProxies,
 		DisabledModules: list("ORBIT_DISABLED_MODULES"),
+		BackupMaxBytes:  backupMaxBytes,
 	}, nil
 }
 
