@@ -64,9 +64,11 @@ docker compose up --build
 |--------|-------------------------|----------------------------|-------|
 | GET    | `/healthz`              | —                          | `{"status":"ok"}` |
 | GET    | `/v1/config`            | —                          | `{"client_mark":{"emoji_id":123,"text":"Mauve user"}}` |
-| POST   | `/v1/lookup`            | `{"ids":[1,2,3]}`, ≤ 100   | `{"users":{"1":{"client":true,"badge":{"emoji_id":5,"description":"…"}}}}` |
-| POST   | `/v1/clients/register`  | `{"init_data":"…"}`        | `204`; `401` — плохая подпись или устарела |
-| DELETE | `/v1/clients/me`        | `{"init_data":"…"}`        | `204`; `401` — плохая подпись или устарела |
+| POST   | `/v1/lookup`            | `{"ids":[1,2,3]}`, ≤ 100   | `{"users":{"1":{"client":{},"badge":{"emoji_id":5,"description":"…"}}}}` |
+| POST   | `/v1/auth/login`        | `{"init_data":"…"}`        | токен Orbit |
+| DELETE | `/v1/auth/session`      | —                          | `204`, токен отозван |
+| PUT    | `/v1/clients/me`        | —                          | `204`, метка показана и продлена |
+| DELETE | `/v1/clients/me`        | —                          | `204`, метка скрыта |
 
 `lookup`: пользователи без метки и без бейджа в ответ не попадают; `client`
 есть, только если метка не скрыта и моложе `ORBIT_CLIENTS_TTL`; больше
@@ -100,8 +102,7 @@ internal/httpapi             ядро: роутинг, доступ, лимит�
 internal/httpx               формат ошибок, разбор JSON, журнал запросов
 internal/module              интерфейс модуля
 internal/modules/badges      модуль бейджей
-internal/client              метка клиента, интерфейс Repository
-internal/storage/sqlite      SQLite-хранилище меток
+internal/modules/clients     модуль метки клиента
 internal/db                  SQLite (modernc.org/sqlite, без cgo) и миграции по модулям
 internal/ratelimit           лимиты запросов
 internal/auth                токены Orbit

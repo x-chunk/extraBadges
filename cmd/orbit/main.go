@@ -16,8 +16,8 @@ import (
 	"go.mauve.xchunk.org/orbit/internal/httpapi"
 	"go.mauve.xchunk.org/orbit/internal/module"
 	"go.mauve.xchunk.org/orbit/internal/modules/badges"
+	"go.mauve.xchunk.org/orbit/internal/modules/clients"
 	"go.mauve.xchunk.org/orbit/internal/ratelimit"
-	"go.mauve.xchunk.org/orbit/internal/storage/sqlite"
 	"go.mauve.xchunk.org/orbit/internal/telegram"
 )
 
@@ -53,23 +53,18 @@ func run(log *slog.Logger) error {
 		return err
 	}
 	defer d.Close()
-	clients, err := sqlite.NewClients(ctx, d)
-	if err != nil {
-		return err
-	}
 	handler, err := httpapi.New(ctx, httpapi.Deps{
 		DB: d,
 		Modules: []module.Module{
 			badges.New(d),
+			clients.New(d, clients.Options{TTL: cfg.ClientTTL}),
 		},
-		Clients:    clients,
 		Log:        log,
 		AdminToken: cfg.AdminToken,
 		VerifyInitData: func(raw string) (int64, error) {
 			return telegram.ValidateInitData(raw, cfg.BotToken, cfg.InitDataMaxAge)
 		},
 		TokenTTL:       cfg.TokenTTL,
-		ClientTTL:      cfg.ClientTTL,
 		Mark:           httpapi.ClientMark{EmojiID: cfg.MarkEmojiID, Text: cfg.MarkText},
 		Limits:         ratelimit.Default(),
 		TrustedProxies: cfg.TrustedProxies,

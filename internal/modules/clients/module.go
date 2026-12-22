@@ -1,0 +1,77 @@
+// Package clients is the module for the client mark: "this user runs Mauve".
+package clients
+
+import (
+	"context"
+	"database/sql"
+	"net/http"
+	"time"
+
+	"go.mauve.xchunk.org/orbit/internal/httpx"
+	"go.mauve.xchunk.org/orbit/internal/module"
+)
+
+// Options are the module's settings.
+type Options struct {
+	// TTL is how long a mark stays visible without renewal.
+	TTL time.Duration
+	// Now defaults to time.Now.
+	Now func() time.Time
+}
+
+// Module serves client marks.
+type Module struct {
+	store *store
+	opts  Options
+}
+
+var _ module.Module = (*Module)(nil)
+
+func New(db *sql.DB, opts Options) *Module {
+	if opts.Now == nil {
+		opts.Now = time.Now
+	}
+	return &Module{store: &store{db: db}, opts: opts}
+}
+
+func (*Module) ID() string           { return "clients" }
+func (*Module) Field() string        { return "client" }
+func (*Module) Migrations() []string { return migrations }
+
+func (m *Module) Lookup(ctx context.Context, ids []int64) (map[int64]any, error) {
+	visible, err := m.store.visible(ctx, ids, m.cutoff())
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[int64]any, len(visible))
+	for _, id := range visible {
+		out[id] = struct{}{}
+	}
+	return out, nil
+}
+
+// cutoff is the time after which a mark must have been renewed to be visible.
+func (m *Module) cutoff() time.Time { return m.opts.Now().Add(-m.opts.TTL) }
+
+func (m *Module) Routes() []module.Route {
+	return []module.Route{
+		{Pattern: "PUT /v1/clients/me", Access: module.User, Handler: m.show},
+		{Pattern: "DELETE /v1/clients/me", Access: module.User, Handler: m.hide},
+	}
+}
+
+func (m *Module) show(w http.ResponseWriter, r *http.Request) error {
+	if err := m.store.touch(r.Context(), httpx.UserID(r.Context()), m.opts.Now()); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}
+
+func (m *Module) hide(w http.ResponseWriter, r *http.Request) error {
+	if err := m.store.hide(r.Context(), httpx.UserID(r.Context())); err != nil {
+		return err
+	}
+	w.WriteHeader(http.StatusNoContent)
+	return nil
+}

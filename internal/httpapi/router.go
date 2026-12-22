@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"go.mauve.xchunk.org/orbit/internal/auth"
-	"go.mauve.xchunk.org/orbit/internal/client"
 	"go.mauve.xchunk.org/orbit/internal/db"
 	"go.mauve.xchunk.org/orbit/internal/httpx"
 	"go.mauve.xchunk.org/orbit/internal/module"
@@ -28,15 +27,12 @@ type ClientMark struct {
 type Deps struct {
 	DB         *sql.DB
 	Modules    []module.Module
-	Clients    client.Repository
 	Log        *slog.Logger
 	AdminToken string
 	// VerifyInitData returns the user ID vouched for by Telegram initData.
 	VerifyInitData func(raw string) (int64, error)
 	// TokenTTL is how long a login lasts.
 	TokenTTL time.Duration
-	// ClientTTL is how long a client mark stays visible without renewal.
-	ClientTTL time.Duration
 	// Mark is served to clients by GET /v1/config.
 	Mark   ClientMark
 	Limits ratelimit.Limits
@@ -91,8 +87,6 @@ func (s *server) routes() (http.Handler, error) {
 	handle("DELETE /v1/auth/session", s.user(s.logout))
 	handle("GET /v1/config", s.perIP(s.public, s.config))
 	handle("POST /v1/lookup", s.perIP(s.public, s.lookup))
-	handle("POST /v1/clients/register", s.perIP(s.authLimit, s.registerClient))
-	handle("DELETE /v1/clients/me", s.perIP(s.authLimit, s.hideClient))
 	handle("/v1/admin/", s.admin(unknownEndpoint))
 
 	for _, m := range s.Modules {

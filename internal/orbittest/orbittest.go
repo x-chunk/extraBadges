@@ -17,7 +17,6 @@ import (
 	"go.mauve.xchunk.org/orbit/internal/db"
 	"go.mauve.xchunk.org/orbit/internal/httpapi"
 	"go.mauve.xchunk.org/orbit/internal/module"
-	"go.mauve.xchunk.org/orbit/internal/storage/sqlite"
 )
 
 const AdminToken = "test-admin-token"
@@ -53,16 +52,10 @@ func New(t *testing.T, d *sql.DB, modules ...module.Module) *Server {
 // NewWith is New with a chance to change the server's dependencies.
 func NewWith(t *testing.T, d *sql.DB, change func(*httpapi.Deps), modules ...module.Module) *Server {
 	t.Helper()
-	clients, err := sqlite.NewClients(context.Background(), d)
-	if err != nil {
-		t.Fatal(err)
-	}
 	s := &Server{Now: Start, t: t}
 	deps := httpapi.Deps{
 		DB:         d,
 		Modules:    modules,
-		Clients:    clients,
-		ClientTTL:  time.Hour,
 		Log:        slog.New(slog.DiscardHandler),
 		AdminToken: AdminToken,
 		VerifyInitData: func(raw string) (int64, error) {

@@ -16,6 +16,7 @@ import (
 	"go.mauve.xchunk.org/orbit/internal/db"
 	"go.mauve.xchunk.org/orbit/internal/httpapi"
 	"go.mauve.xchunk.org/orbit/internal/modules/badges"
+	"go.mauve.xchunk.org/orbit/internal/modules/clients"
 	"go.mauve.xchunk.org/orbit/internal/orbittest"
 	"go.mauve.xchunk.org/orbit/internal/ratelimit"
 )
@@ -23,8 +24,17 @@ import (
 // newServer runs every module, as cmd/orbit does.
 func newServer(t *testing.T) *orbittest.Server {
 	t.Helper()
-	d := orbittest.OpenDB(t)
-	return orbittest.New(t, d, badges.New(d))
+	return newServerOn(t, orbittest.OpenDB(t))
+}
+
+func newServerOn(t *testing.T, d *sql.DB) *orbittest.Server {
+	t.Helper()
+	var s *orbittest.Server
+	s = orbittest.New(t, d, badges.New(d), clients.New(d, clients.Options{
+		TTL: time.Hour,
+		Now: func() time.Time { return s.Now },
+	}))
+	return s
 }
 
 func TestHealth(t *testing.T) {
@@ -126,7 +136,7 @@ func TestAdoptsLegacyDatabase(t *testing.T) {
 			INSERT INTO badges (user_id, emoji_id, title) VALUES (1, 2, 'old');`
 		badgesV2 = `ALTER TABLE badges RENAME COLUMN title TO description;`
 		clients  = `CREATE TABLE clients (user_id INTEGER PRIMARY KEY, last_seen TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0);
-			INSERT INTO clients (user_id, last_seen) VALUES (1, '2026-12-22T09:59:00Z');`
+			INSERT INTO clients (user_id, last_seen) VALUES (1, '2026-12-22T09:59:00.123Z');`
 	)
 	const badge = `"badge":{"emoji_id":2,"description":"old"}`
 	for _, tt := range []struct {
@@ -135,7 +145,7 @@ func TestAdoptsLegacyDatabase(t *testing.T) {
 	}{
 		{1, badgesV1, badge},
 		{2, badgesV1 + badgesV2, badge},
-		{3, badgesV1 + badgesV2 + clients, badge + `,"client":true`},
+		{3, badgesV1 + badgesV2 + clients, badge + `,"client":{}`},
 	} {
 		t.Run(fmt.Sprint("version ", tt.version), func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "legacy.db")
@@ -154,7 +164,7 @@ func TestAdoptsLegacyDatabase(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				orbittest.New(t, d, badges.New(d)).Do("POST", "/v1/lookup", "", `{"ids":[1]}`).
+				newServerOn(t, d).Do("POST", "/v1/lookup", "", `{"ids":[1]}`).
 					Want(200, `{"users":{"1":{`+tt.want+`}}}`)
 				d.Close()
 			}

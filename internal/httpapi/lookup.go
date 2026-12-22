@@ -35,12 +35,6 @@ func (s *server) lookup(w http.ResponseWriter, r *http.Request) error {
 	}
 
 	users := make(map[int64]map[string]any)
-	add := func(id int64, field string, v any) {
-		if users[id] == nil {
-			users[id] = make(map[string]any)
-		}
-		users[id][field] = v
-	}
 	if len(ids) > 0 {
 		for _, m := range s.Modules {
 			found, err := m.Lookup(r.Context(), ids)
@@ -48,16 +42,10 @@ func (s *server) lookup(w http.ResponseWriter, r *http.Request) error {
 				return err
 			}
 			for id, v := range found {
-				add(id, m.Field(), v)
-			}
-		}
-		clients, err := s.Clients.GetMany(r.Context(), ids)
-		if err != nil {
-			return err
-		}
-		for id, c := range clients {
-			if c.Visible(s.Now(), s.ClientTTL) {
-				add(id, "client", true)
+				if users[id] == nil {
+					users[id] = make(map[string]any)
+				}
+				users[id][m.Field()] = v
 			}
 		}
 	}
