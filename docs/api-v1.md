@@ -61,7 +61,8 @@ migrated; Mauve 1.0 uploads its current local settings to Orbit instead.
 - Durations are integers in seconds and their field names end in `_seconds`.
 - Byte sizes are integers and their field names end in `_bytes`.
 - Client versions are compared by `version_code` (`MAUVE_VERSION_CODE` in
-  Mauve, which grows by one with every release). `version_name` (for example
+  Mauve, which grows by one with every change that reaches the APK, so a
+  release may skip numbers). `version_name` (for example
   `1.0.0`) is for display only.
 - Every response carries `X-Request-Id`. Clients log it with failures, so a
   user report can be matched with server logs.
