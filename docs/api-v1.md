@@ -449,15 +449,15 @@ Rules:
 
 Paths are relative to `TMessagesProj/src/main/java/app/exteraless/` (Java) or
 `TMessagesProj/src/main/kotlin/app/exteraless/` (Kotlin) in `x-mauve/mauve4A`,
-as of `034af7bc`.
+as of `034af7bc`, except for the `orbit.*` rows, which name the Mauve 1.0 code.
 
 ### Orbit features
 
 | ID | Feature | Where |
 |----|---------|-------|
 | `orbit.badges` | Showing badges next to names | `badges/ExtraBadgesController` |
-| `orbit.client_mark` | Showing and sending the client mark | `badges/ExtraBadgesRegistration`, `badges/ClientMarkBottomSheet` |
-| `orbit.backup` | Cloud backup of settings | `settings/OpenExteraCloudActivity`, `tw/nekomimi/nekogram/helpers/CloudSettingsHelper` (from `java/`), and their replacement |
+| `orbit.client_mark` | Showing and sending the client mark | `badges/ClientMarkSync`, `badges/ClientMarkBottomSheet` |
+| `orbit.backup` | Cloud backup of settings | `backup/CloudBackup`, `settings/OpenExteraCloudActivity` |
 
 ### Features that use other services
 
