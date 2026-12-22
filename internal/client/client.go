@@ -1,4 +1,4 @@
-// Package client tracks which users run the exteraless client.
+// Package client tracks which users run the Mauve client.
 package client
 
 import (

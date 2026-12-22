@@ -77,7 +77,7 @@ func Load() (Config, error) {
 		ClientTTL:       clientTTL,
 		InitDataMaxAge:  initDataMaxAge,
 		MarkEmojiID:     markEmojiID,
-		MarkText:        getenv("ORBIT_CLIENTS_MARK_TEXT", "exteraless user"),
+		MarkText:        getenv("ORBIT_CLIENTS_MARK_TEXT", "Mauve user"),
 		TrustedProxies:  trustedProxies,
 	}, nil
 }

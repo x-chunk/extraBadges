@@ -83,7 +83,7 @@ func TestClientMark(t *testing.T) {
 	t.Setenv("ORBIT_CLIENTS_MARK_EMOJI_ID", "")
 	t.Setenv("ORBIT_CLIENTS_MARK_TEXT", "")
 	cfg, err := Load()
-	if err != nil || cfg.MarkEmojiID != 0 || cfg.MarkText != "exteraless user" {
+	if err != nil || cfg.MarkEmojiID != 0 || cfg.MarkText != "Mauve user" {
 		t.Fatalf("defaults = %+v, %v", cfg, err)
 	}
 	t.Setenv("ORBIT_CLIENTS_MARK_EMOJI_ID", "5276360730361229322")

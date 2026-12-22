@@ -1,8 +1,8 @@
 # Mauve Orbit
 
-HTTP-сервис для клиента exteraless. Хранит и отдаёт две вещи:
+HTTP-сервис для клиента Mauve. Хранит и отдаёт две вещи:
 
-1. **Метку клиента** — «пользуется exteraless». Ставится, когда клиент
+1. **Метку клиента** — «пользуется Mauve». Ставится, когда клиент
    подтверждает аккаунт подписанным Telegram `initData`.
 2. **Бейдж справа от ника** — custom emoji с описанием, выдаётся вручную через админку.
 
@@ -24,7 +24,7 @@ ORBIT_ADMIN_TOKEN=... ORBIT_BOT_TOKEN=... go run ./cmd/orbit serve
 | `ORBIT_CLIENTS_TTL`       | `720h`            | срок жизни метки клиента без продления               |
 | `ORBIT_INITDATA_MAX_AGE` | `24h`             | максимальный возраст `auth_date` в `initData`        |
 | `ORBIT_CLIENTS_MARK_EMOJI_ID`    | —                 | значок метки клиента                                 |
-| `ORBIT_CLIENTS_MARK_TEXT`        | `exteraless user` | текст метки клиента                                  |
+| `ORBIT_CLIENTS_MARK_TEXT`        | `Mauve user` | текст метки клиента                                  |
 | `ORBIT_TRUSTED_PROXIES`  | —                 | CIDR прокси через запятую, чьему `X-Real-IP` верить  |
 
 Схема SQLite мигрирует сама при старте (`PRAGMA user_version`).
@@ -62,7 +62,7 @@ docker compose up --build
 | Метод  | Путь                    | Тело                       | Ответ |
 |--------|-------------------------|----------------------------|-------|
 | GET    | `/healthz`              | —                          | `{"status":"ok"}` |
-| GET    | `/v1/config`            | —                          | `{"client_mark":{"emoji_id":123,"text":"exteraless user"}}` |
+| GET    | `/v1/config`            | —                          | `{"client_mark":{"emoji_id":123,"text":"Mauve user"}}` |
 | POST   | `/v1/lookup`            | `{"ids":[1,2,3]}`, ≤ 100   | `{"users":{"1":{"client":true,"badge":{"emoji_id":5,"description":"…"}}}}` |
 | POST   | `/v1/clients/register`  | `{"init_data":"…"}`        | `204`; `401` — плохая подпись или устарела |
 | DELETE | `/v1/clients/me`        | `{"init_data":"…"}`        | `204`; `401` — плохая подпись или устарела |
