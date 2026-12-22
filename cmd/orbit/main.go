@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"os"
@@ -19,7 +20,17 @@ import (
 	"go.mauve.xchunk.org/orbit/internal/telegram"
 )
 
+const usage = `usage: orbit <command>
+
+commands:
+  serve   run the server
+`
+
 func main() {
+	if len(os.Args) != 2 || os.Args[1] != "serve" {
+		fmt.Fprint(os.Stderr, usage)
+		os.Exit(2)
+	}
 	log := slog.New(slog.NewTextHandler(os.Stdout, nil))
 	if err := run(log); err != nil {
 		log.Error("server stopped", "err", err)

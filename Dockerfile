@@ -5,15 +5,16 @@ WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/extrabadges ./cmd/extrabadges
+RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/orbit ./cmd/orbit
 # Pre-create the data dir so a fresh named volume inherits nonroot ownership.
 RUN mkdir -p /out/data
 
 FROM gcr.io/distroless/static-debian12:nonroot
-COPY --from=build /out/extrabadges /extrabadges
+COPY --from=build /out/orbit /orbit
 COPY --from=build --chown=nonroot:nonroot /out/data /data
-ENV EXTRABADGES_ADDR=:8080 \
-    EXTRABADGES_DB=/data/extrabadges.db
+ENV ORBIT_ADDR=:8080 \
+    ORBIT_DB=/data/orbit.db
 VOLUME /data
 EXPOSE 8080
-ENTRYPOINT ["/extrabadges"]
+ENTRYPOINT ["/orbit"]
+CMD ["serve"]

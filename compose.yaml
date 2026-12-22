@@ -1,9 +1,9 @@
 services:
-  extrabadges:
+  orbit:
     build: .
     env_file: .env
     ports:
-      - "${EXTRABADGES_PORT:-8080}:8080"
+      - "${ORBIT_PORT:-8080}:8080"
     volumes:
       - data:/data
     restart: unless-stopped
@@ -12,9 +12,9 @@ services:
   # The URL is printed in the logs (*.trycloudflare.com).
   tunnel:
     image: cloudflare/cloudflared:latest
-    command: tunnel --no-autoupdate --url http://extrabadges:8080
+    command: tunnel --no-autoupdate --url http://orbit:8080
     depends_on:
-      - extrabadges
+      - orbit
     profiles:
       - tunnel
 

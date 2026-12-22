@@ -1,4 +1,4 @@
-# extraBadges
+# Mauve Orbit
 
 HTTP-сервис для клиента exteraless. Хранит и отдаёт две вещи:
 
@@ -11,21 +11,21 @@ HTTP-сервис для клиента exteraless. Хранит и отдаёт
 ## Запуск
 
 ```bash
-EXTRABADGES_ADMIN_TOKEN=... EXTRABADGES_BOT_TOKEN=... go run ./cmd/extrabadges
+ORBIT_ADMIN_TOKEN=... ORBIT_BOT_TOKEN=... go run ./cmd/orbit serve
 ```
 
 | Переменная                     | По умолчанию      | Описание                                             |
 |--------------------------------|-------------------|------------------------------------------------------|
-| `EXTRABADGES_ADMIN_TOKEN`      | — (обязательно)   | токен админских ручек                                |
-| `EXTRABADGES_BOT_TOKEN`        | — (обязательно)   | токен бота для проверки `initData`                   |
-| `EXTRABADGES_ADDR`             | `:8080`           | адрес HTTP-сервера                                   |
-| `EXTRABADGES_DB`               | `extrabadges.db`  | путь к файлу SQLite (создаётся сам)                  |
-| `EXTRABADGES_CACHE_TTL`        | `5m`              | TTL кэша бейджей и меток; `0` — выкл                 |
-| `EXTRABADGES_CLIENT_TTL`       | `720h`            | срок жизни метки клиента без продления               |
-| `EXTRABADGES_INITDATA_MAX_AGE` | `24h`             | максимальный возраст `auth_date` в `initData`        |
-| `EXTRABADGES_MARK_EMOJI_ID`    | —                 | значок метки клиента                                 |
-| `EXTRABADGES_MARK_TEXT`        | `exteraless user` | текст метки клиента                                  |
-| `EXTRABADGES_TRUSTED_PROXIES`  | —                 | CIDR прокси через запятую, чьему `X-Real-IP` верить  |
+| `ORBIT_ADMIN_TOKEN`      | — (обязательно)   | токен админских ручек                                |
+| `ORBIT_BOT_TOKEN`        | — (обязательно)   | токен бота для проверки `initData`                   |
+| `ORBIT_ADDR`             | `:8080`           | адрес HTTP-сервера                                   |
+| `ORBIT_DB`               | `orbit.db`  | путь к файлу SQLite (создаётся сам)                  |
+| `ORBIT_CACHE_TTL`        | `5m`              | TTL кэша бейджей и меток; `0` — выкл                 |
+| `ORBIT_CLIENTS_TTL`       | `720h`            | срок жизни метки клиента без продления               |
+| `ORBIT_INITDATA_MAX_AGE` | `24h`             | максимальный возраст `auth_date` в `initData`        |
+| `ORBIT_CLIENTS_MARK_EMOJI_ID`    | —                 | значок метки клиента                                 |
+| `ORBIT_CLIENTS_MARK_TEXT`        | `exteraless user` | текст метки клиента                                  |
+| `ORBIT_TRUSTED_PROXIES`  | —                 | CIDR прокси через запятую, чьему `X-Real-IP` верить  |
 
 Схема SQLite мигрирует сама при старте (`PRAGMA user_version`).
 
@@ -36,17 +36,17 @@ cp .env.example .env   # заполнить токены
 docker compose up --build
 ```
 
-База лежит в volume `data`. Порт на хосте меняется через `EXTRABADGES_PORT`.
+База лежит в volume `data`. Порт на хосте меняется через `ORBIT_PORT`.
 
-За nginx на хосте: `EXTRABADGES_PORT=127.0.0.1:8080`, чтобы порт не торчал
-наружу, `EXTRABADGES_TRUSTED_PROXIES=172.16.0.0/12` и
+За nginx на хосте: `ORBIT_PORT=127.0.0.1:8080`, чтобы порт не торчал
+наружу, `ORBIT_TRUSTED_PROXIES=172.16.0.0/12` и
 `proxy_set_header X-Real-IP $remote_addr;` в nginx — иначе rate limit видит
 всех клиентов под одним адресом.
 
 ### Тест с реальным клиентом
 
 1. Создать тестового бота в @BotFather и положить его токен в
-   `EXTRABADGES_BOT_TOKEN`: клиент получает `initData`, подписанный этим ботом.
+   `ORBIT_BOT_TOKEN`: клиент получает `initData`, подписанный этим ботом.
 2. Дать клиенту доступ к серверу:
    - в одной Wi-Fi сети — `http://<IP машины>:8080`;
    - через туннель — `docker compose --profile tunnel up --build`, публичный
@@ -68,7 +68,7 @@ docker compose up --build
 | DELETE | `/v1/clients/me`        | `{"init_data":"…"}`        | `204`; `401` — плохая подпись или устарела |
 
 `lookup`: пользователи без метки и без бейджа в ответ не попадают; `client`
-есть, только если метка не скрыта и моложе `EXTRABADGES_CLIENT_TTL`; больше
+есть, только если метка не скрыта и моложе `ORBIT_CLIENTS_TTL`; больше
 100 id → `400`. Тела `lookup` не логируются.
 
 Публичные ручки ограничены по IP (`429` при превышении): `register` и `me`
@@ -77,7 +77,7 @@ docker compose up --build
 
 ## Админский API
 
-Все ручки требуют `Authorization: Bearer $EXTRABADGES_ADMIN_TOKEN`, иначе `401`.
+Все ручки требуют `Authorization: Bearer $ORBIT_ADMIN_TOKEN`, иначе `401`.
 
 | Метод  | Путь                        | Описание                                      |
 |--------|-----------------------------|-----------------------------------------------|
@@ -94,7 +94,7 @@ docker compose up --build
 ## Структура
 
 ```
-cmd/extrabadges              точка входа, graceful shutdown
+cmd/orbit              точка входа, graceful shutdown
 internal/badge               доменная модель бейджа, валидация, сервис, интерфейс Repository
 internal/client              метка клиента, интерфейс Repository
 internal/telegram            проверка Telegram initData
