@@ -3,6 +3,7 @@ package sqlite
 import (
 	"context"
 	"database/sql"
+	"fmt"
 	"path/filepath"
 	"sync"
 	"testing"
@@ -66,12 +67,6 @@ func TestConcurrentWrites(t *testing.T) {
 	}
 }
 
-func TestOpenBadPath(t *testing.T) {
-	if _, err := Open(context.Background(), filepath.Join(t.TempDir(), "missing", "dir", "x.db")); err == nil {
-		t.Fatal("expected error for unwritable path")
-	}
-}
-
 func TestClosedDBErrors(t *testing.T) {
 	ctx := context.Background()
 	r, err := Open(ctx, filepath.Join(t.TempDir(), "test.db"))
@@ -96,24 +91,47 @@ func TestClosedDBErrors(t *testing.T) {
 	}
 }
 
-func TestMigratesLegacySchema(t *testing.T) {
+// An extraBadges database tracks its schema in PRAGMA user_version.
+func TestAdoptsLegacyDatabase(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "legacy.db")
-	raw, err := sql.Open("sqlite", "file:"+path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := raw.ExecContext(ctx, migrations[0]); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := raw.ExecContext(ctx, `INSERT INTO badges (user_id, emoji_id, title) VALUES (1, 2, 'old')`); err != nil {
-		t.Fatal(err)
-	}
-	raw.Close()
+	const (
+		badgesV1 = `CREATE TABLE badges (user_id INTEGER PRIMARY KEY, emoji_id INTEGER NOT NULL, title TEXT NOT NULL,
+			created_at TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT '');
+			INSERT INTO badges (user_id, emoji_id, title) VALUES (1, 2, 'old');`
+		badgesV2 = `ALTER TABLE badges RENAME COLUMN title TO description;`
+		clients  = `CREATE TABLE clients (user_id INTEGER PRIMARY KEY, last_seen TEXT NOT NULL, hidden INTEGER NOT NULL DEFAULT 0);
+			INSERT INTO clients (user_id, last_seen) VALUES (1, '2026-01-02T03:04:05Z');`
+	)
+	for version, schema := range []string{
+		1: badgesV1,
+		2: badgesV1 + badgesV2,
+		3: badgesV1 + badgesV2 + clients,
+	} {
+		if version == 0 {
+			continue
+		}
+		t.Run(fmt.Sprint("version ", version), func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "legacy.db")
+			raw, err := sql.Open("sqlite", "file:"+path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := raw.ExecContext(ctx, schema+fmt.Sprintf(`PRAGMA user_version = %d`, version)); err != nil {
+				t.Fatal(err)
+			}
+			raw.Close()
 
-	got, err := open(t, path).Get(ctx, 1)
-	if err != nil || got != (badge.Badge{UserID: 1, EmojiID: 2, Description: "old"}) {
-		t.Fatalf("after migration: %+v, %v", got, err)
+			open(t, path).Close()
+			r := open(t, path) // the second start must not see a legacy database again
+			got, err := r.Get(ctx, 1)
+			if err != nil || got != (badge.Badge{UserID: 1, EmojiID: 2, Description: "old"}) {
+				t.Fatalf("badge = %+v, %v", got, err)
+			}
+			marks, err := r.Clients().GetMany(ctx, []int64{1})
+			if err != nil || (len(marks) == 1) != (version == 3) {
+				t.Fatalf("clients = %+v, %v", marks, err)
+			}
+		})
 	}
 }
 

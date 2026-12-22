@@ -26,7 +26,7 @@ ORBIT_ADMIN_TOKEN=... ORBIT_BOT_TOKEN=... go run ./cmd/orbit serve
 | `ORBIT_CLIENTS_MARK_TEXT`        | `Mauve user` | текст метки клиента                                  |
 | `ORBIT_TRUSTED_PROXIES`  | —                 | CIDR прокси через запятую, чьему `X-Real-IP` верить  |
 
-Схема SQLite мигрирует сама при старте (`PRAGMA user_version`).
+Схема SQLite мигрирует сама при старте, у каждого модуля своя версия схемы.
 
 ### Docker Compose
 

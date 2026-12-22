@@ -8,28 +8,30 @@ import (
 	"fmt"
 	"strings"
 
-	_ "modernc.org/sqlite" // registers the "sqlite" driver
-
 	"go.mauve.xchunk.org/orbit/internal/badge"
+	"go.mauve.xchunk.org/orbit/internal/db"
 )
 
-// migrations[i] upgrades the schema from user_version i to i+1.
 // Append only: never edit a migration that has shipped.
-var migrations = []string{
-	`CREATE TABLE IF NOT EXISTS badges (
-	user_id    INTEGER PRIMARY KEY,
-	emoji_id   INTEGER NOT NULL,
-	title      TEXT    NOT NULL,
-	created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
-	updated_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
-	)`,
-	`ALTER TABLE badges RENAME COLUMN title TO description`,
-	`CREATE TABLE clients (
-		user_id   INTEGER PRIMARY KEY,
-		last_seen TEXT    NOT NULL,
-		hidden    INTEGER NOT NULL DEFAULT 0
-	)`,
-}
+var (
+	badgeMigrations = []string{
+		`CREATE TABLE badges (
+			user_id    INTEGER PRIMARY KEY,
+			emoji_id   INTEGER NOT NULL,
+			title      TEXT    NOT NULL,
+			created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+			updated_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+		)`,
+		`ALTER TABLE badges RENAME COLUMN title TO description`,
+	}
+	clientMigrations = []string{
+		`CREATE TABLE clients (
+			user_id   INTEGER PRIMARY KEY,
+			last_seen TEXT    NOT NULL,
+			hidden    INTEGER NOT NULL DEFAULT 0
+		)`,
+	}
+)
 
 type Repository struct {
 	db *sql.DB
@@ -40,46 +42,18 @@ var _ badge.Repository = (*Repository)(nil)
 // Open opens (or creates) the database at path and applies the schema.
 // Use ":memory:" for an ephemeral database.
 func Open(ctx context.Context, path string) (*Repository, error) {
-	dsn := "file:" + path + "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)&_pragma=foreign_keys(1)"
-	db, err := sql.Open("sqlite", dsn)
+	d, err := db.Open(ctx, path)
 	if err != nil {
-		return nil, fmt.Errorf("open sqlite: %w", err)
-	}
-	// SQLite allows a single writer; one connection avoids SQLITE_BUSY
-	// and keeps ":memory:" databases shared across calls.
-	db.SetMaxOpenConns(1)
-	if err := migrate(ctx, db); err != nil {
-		db.Close()
 		return nil, err
 	}
-	return &Repository{db: db}, nil
-}
-
-// migrate applies pending migrations, tracking progress in PRAGMA user_version.
-func migrate(ctx context.Context, db *sql.DB) error {
-	var version int
-	if err := db.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&version); err != nil {
-		return fmt.Errorf("read schema version: %w", err)
+	if err := errors.Join(
+		db.Migrate(ctx, d, "badges", badgeMigrations),
+		db.Migrate(ctx, d, "clients", clientMigrations),
+	); err != nil {
+		d.Close()
+		return nil, err
 	}
-	for i := version; i < len(migrations); i++ {
-		tx, err := db.BeginTx(ctx, nil)
-		if err != nil {
-			return fmt.Errorf("begin migration %d: %w", i+1, err)
-		}
-		if _, err := tx.ExecContext(ctx, migrations[i]); err != nil {
-			tx.Rollback()
-			return fmt.Errorf("apply migration %d: %w", i+1, err)
-		}
-		// PRAGMA does not accept bound parameters.
-		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`PRAGMA user_version = %d`, i+1)); err != nil {
-			tx.Rollback()
-			return fmt.Errorf("bump schema version to %d: %w", i+1, err)
-		}
-		if err := tx.Commit(); err != nil {
-			return fmt.Errorf("commit migration %d: %w", i+1, err)
-		}
-	}
-	return nil
+	return &Repository{db: d}, nil
 }
 
 func (r *Repository) Close() error {
