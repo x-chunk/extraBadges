@@ -43,6 +43,15 @@ func Conflict(message string) *Error {
 	return &Error{http.StatusConflict, "conflict", message}
 }
 
+// RevisionMismatch rejects a conditional write whose condition does not hold.
+func RevisionMismatch(message string) *Error {
+	return &Error{http.StatusPreconditionFailed, "revision_mismatch", message}
+}
+
+func PreconditionRequired(message string) *Error {
+	return &Error{http.StatusPreconditionRequired, "precondition_required", message}
+}
+
 func TooLarge(message string) *Error {
 	return &Error{http.StatusRequestEntityTooLarge, "payload_too_large", message}
 }
