@@ -41,3 +41,22 @@ func (s *server) deleteFeature(w http.ResponseWriter, r *http.Request) error {
 	w.WriteHeader(http.StatusNoContent)
 	return nil
 }
+
+func (s *server) getClientVersions(w http.ResponseWriter, r *http.Request) error {
+	v, err := s.settings.ClientVersions(r.Context())
+	if err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, v)
+}
+
+func (s *server) putClientVersions(w http.ResponseWriter, r *http.Request) error {
+	var v settings.ClientVersions
+	if err := httpx.Decode(w, r, httpx.MaxBodyBytes, &v); err != nil {
+		return err
+	}
+	if err := s.settings.SetClientVersions(r.Context(), v); err != nil {
+		return err
+	}
+	return httpx.WriteJSON(w, http.StatusOK, v)
+}

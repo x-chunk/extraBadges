@@ -90,6 +90,8 @@ func (s *server) routes() (http.Handler, error) {
 	handle("GET /v1/admin/features", s.admin(s.listFeatures))
 	handle("PUT /v1/admin/features/{feature_id}", s.admin(s.putFeature))
 	handle("DELETE /v1/admin/features/{feature_id}", s.admin(s.deleteFeature))
+	handle("GET /v1/admin/client-versions", s.admin(s.getClientVersions))
+	handle("PUT /v1/admin/client-versions", s.admin(s.putClientVersions))
 
 	for _, m := range s.Modules {
 		for _, r := range m.Routes() {

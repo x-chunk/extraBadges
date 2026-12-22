@@ -25,6 +25,7 @@ type lookupConfig struct {
 type configResponse struct {
 	Modules                map[string]any             `json:"modules"`
 	Features               map[string]settings.Switch `json:"features"`
+	ClientVersions         settings.ClientVersions    `json:"client_versions"`
 	RefreshIntervalSeconds int                        `json:"refresh_interval_seconds"`
 	Lookup                 lookupConfig               `json:"lookup"`
 }
@@ -39,7 +40,12 @@ func (s *server) config(w http.ResponseWriter, r *http.Request) error {
 		f.Note = ""
 		features[id] = f
 	}
+	versions, err := s.settings.ClientVersions(r.Context())
+	if err != nil {
+		return err
+	}
 	resp := configResponse{
+		ClientVersions:         versions,
 		Features:               features,
 		Modules:                make(map[string]any, len(s.Modules)),
 		RefreshIntervalSeconds: configRefreshSeconds,

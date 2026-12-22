@@ -22,6 +22,10 @@ var migrations = []string{
 		max_version_code INTEGER,
 		note             TEXT    NOT NULL DEFAULT ''
 	)`,
+	`CREATE TABLE client_versions (
+		id    INTEGER PRIMARY KEY CHECK (id = 1),
+		value TEXT    NOT NULL -- ClientVersions as JSON
+	)`,
 }
 
 // Store keeps the settings in SQLite.

@@ -71,3 +71,39 @@ func TestFeatureSwitchValidation(t *testing.T) {
 	s.Admin("GET", "/v1/admin/features", "").Want(200, `{"features":{}}`)
 	s.Do("PUT", "/v1/admin/features/feed", "", `{"enabled":false}`).WantError(401, "unauthorized")
 }
+
+func TestClientVersions(t *testing.T) {
+	s := newServer(t)
+	const (
+		path     = "/v1/admin/client-versions"
+		url      = `"release_url":"https://github.com/x-mauve/mauve4A/releases/latest"`
+		defaults = `{` + url + `}`
+		both     = `{"recommended":{"version_code":10205,"version_name":"1.0.2"},"minimum":{"version_code":10200,"version_name":"1.0.0"},` + url + `}`
+	)
+	want := func(body string) {
+		t.Helper()
+		s.Admin("GET", path, "").Want(200, body)
+		if got, _ := configField(t, s, "client_versions"); got != body {
+			t.Fatalf("config has %s, want %s", got, body)
+		}
+	}
+	want(defaults)
+	s.Admin("PUT", path, both).Want(200, both)
+	want(both)
+
+	for _, bad := range []string{
+		`{}`,
+		`{"release_url":"http://example.com"}`,
+		`{"release_url":"https:///x"}`,
+		`{"minimum":{"version_code":2,"version_name":"b"},"recommended":{"version_code":1,"version_name":"a"},` + url + `}`,
+		`{"minimum":{"version_code":0,"version_name":"a"},` + url + `}`,
+		`{"recommended":{"version_code":1},` + url + `}`,
+	} {
+		s.Admin("PUT", path, bad).WantError(400, "invalid_request")
+	}
+	want(both)
+
+	// Leaving a threshold out or sending null removes it.
+	s.Admin("PUT", path, `{"recommended":null,`+url+`}`).Want(200, defaults)
+	want(defaults)
+}
