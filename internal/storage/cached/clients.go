@@ -6,7 +6,7 @@ import (
 
 	"github.com/x-chunk/anvil"
 
-	"extra-badges/internal/client"
+	"go.mauve.xchunk.org/orbit/internal/client"
 )
 
 // Clients caches client records per id. As with badges, only hits are cached.

@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"extra-badges/internal/badge"
-	"extra-badges/internal/client"
+	"go.mauve.xchunk.org/orbit/internal/badge"
+	"go.mauve.xchunk.org/orbit/internal/client"
 )
 
 // BadgeService is what the HTTP layer needs from the domain.

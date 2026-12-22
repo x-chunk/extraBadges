@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"extra-badges/internal/httpapi"
+	"go.mauve.xchunk.org/orbit/internal/httpapi"
 )
 
 func TestRateLimit(t *testing.T) {

@@ -5,8 +5,8 @@ import (
 	"errors"
 	"testing"
 
-	"extra-badges/internal/badge"
-	"extra-badges/internal/storage/memory"
+	"go.mauve.xchunk.org/orbit/internal/badge"
+	"go.mauve.xchunk.org/orbit/internal/storage/memory"
 )
 
 func TestValidate(t *testing.T) {

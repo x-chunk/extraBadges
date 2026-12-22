@@ -7,7 +7,7 @@ import (
 
 	"github.com/x-chunk/anvil"
 
-	"extra-badges/internal/badge"
+	"go.mauve.xchunk.org/orbit/internal/badge"
 )
 
 // Repository caches single-badge lookups. Only hits are cached: anvil.Cache

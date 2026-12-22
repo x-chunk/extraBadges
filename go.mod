@@ -1,4 +1,4 @@
-module extra-badges
+module go.mauve.xchunk.org/orbit
 
 go 1.26.1
 

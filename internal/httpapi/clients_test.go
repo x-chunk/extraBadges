@@ -5,9 +5,9 @@ import (
 	"testing"
 	"time"
 
-	"extra-badges/internal/client"
-	"extra-badges/internal/httpapi"
-	"extra-badges/internal/storage/memory"
+	"go.mauve.xchunk.org/orbit/internal/client"
+	"go.mauve.xchunk.org/orbit/internal/httpapi"
+	"go.mauve.xchunk.org/orbit/internal/storage/memory"
 )
 
 func TestRegisterAndHide(t *testing.T) {

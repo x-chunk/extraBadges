@@ -10,13 +10,13 @@ import (
 	"syscall"
 	"time"
 
-	"extra-badges/internal/badge"
-	"extra-badges/internal/client"
-	"extra-badges/internal/config"
-	"extra-badges/internal/httpapi"
-	"extra-badges/internal/storage/cached"
-	"extra-badges/internal/storage/sqlite"
-	"extra-badges/internal/telegram"
+	"go.mauve.xchunk.org/orbit/internal/badge"
+	"go.mauve.xchunk.org/orbit/internal/client"
+	"go.mauve.xchunk.org/orbit/internal/config"
+	"go.mauve.xchunk.org/orbit/internal/httpapi"
+	"go.mauve.xchunk.org/orbit/internal/storage/cached"
+	"go.mauve.xchunk.org/orbit/internal/storage/sqlite"
+	"go.mauve.xchunk.org/orbit/internal/telegram"
 )
 
 func main() {

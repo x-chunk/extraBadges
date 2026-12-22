@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"extra-badges/internal/badge"
-	"extra-badges/internal/httpapi"
-	"extra-badges/internal/storage/memory"
+	"go.mauve.xchunk.org/orbit/internal/badge"
+	"go.mauve.xchunk.org/orbit/internal/httpapi"
+	"go.mauve.xchunk.org/orbit/internal/storage/memory"
 )
 
 func newRouter() http.Handler {

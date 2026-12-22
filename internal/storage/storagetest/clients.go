@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"extra-badges/internal/client"
+	"go.mauve.xchunk.org/orbit/internal/client"
 )
 
 // RunClients exercises client.Repository implementations built by newRepo

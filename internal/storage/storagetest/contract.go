@@ -6,7 +6,7 @@ import (
 	"errors"
 	"testing"
 
-	"extra-badges/internal/badge"
+	"go.mauve.xchunk.org/orbit/internal/badge"
 )
 
 // Run exercises repo implementations built by newRepo (each call must return an empty store).

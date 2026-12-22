@@ -7,9 +7,9 @@ import (
 	"sync"
 	"testing"
 
-	"extra-badges/internal/badge"
-	"extra-badges/internal/client"
-	"extra-badges/internal/storage/storagetest"
+	"go.mauve.xchunk.org/orbit/internal/badge"
+	"go.mauve.xchunk.org/orbit/internal/client"
+	"go.mauve.xchunk.org/orbit/internal/storage/storagetest"
 )
 
 func open(t *testing.T, path string) *Repository {

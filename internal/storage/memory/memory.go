@@ -6,7 +6,7 @@ import (
 	"slices"
 	"sync"
 
-	"extra-badges/internal/badge"
+	"go.mauve.xchunk.org/orbit/internal/badge"
 )
 
 type Repository struct {

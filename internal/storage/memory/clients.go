@@ -5,7 +5,7 @@ import (
 	"sync"
 	"time"
 
-	"extra-badges/internal/client"
+	"go.mauve.xchunk.org/orbit/internal/client"
 )
 
 // Clients is a thread-safe in-memory client.Repository.

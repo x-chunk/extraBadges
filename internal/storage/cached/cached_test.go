@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"extra-badges/internal/badge"
-	"extra-badges/internal/client"
-	"extra-badges/internal/storage/memory"
-	"extra-badges/internal/storage/storagetest"
+	"go.mauve.xchunk.org/orbit/internal/badge"
+	"go.mauve.xchunk.org/orbit/internal/client"
+	"go.mauve.xchunk.org/orbit/internal/storage/memory"
+	"go.mauve.xchunk.org/orbit/internal/storage/storagetest"
 )
 
 func TestContract(t *testing.T) {

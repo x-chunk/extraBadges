@@ -10,7 +10,7 @@ import (
 
 	_ "modernc.org/sqlite" // registers the "sqlite" driver
 
-	"extra-badges/internal/badge"
+	"go.mauve.xchunk.org/orbit/internal/badge"
 )
 
 // migrations[i] upgrades the schema from user_version i to i+1.
