@@ -38,6 +38,11 @@ func (m *Module) Lookup(ctx context.Context, ids []int64) (map[int64]any, error)
 	return out, nil
 }
 
+func (*Module) DeleteUser(ctx context.Context, tx *sql.Tx, userID int64) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM badges WHERE user_id = ?`, userID)
+	return err
+}
+
 func (m *Module) Routes() []module.Route {
 	return []module.Route{
 		{Pattern: "GET /v1/admin/badges", Access: module.Admin, Handler: m.list},

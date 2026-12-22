@@ -4,6 +4,7 @@ package module
 
 import (
 	"context"
+	"database/sql"
 
 	"go.mauve.xchunk.org/orbit/internal/httpx"
 )
@@ -25,6 +26,9 @@ type Module interface {
 	// Lookup returns what everyone may see about the given users, leaving out
 	// those with nothing to show. IDs are positive and unique.
 	Lookup(ctx context.Context, ids []int64) (map[int64]any, error)
+	// DeleteUser erases everything the module holds about a user. The core
+	// runs it for all modules in one transaction, so it must use tx only.
+	DeleteUser(ctx context.Context, tx *sql.Tx, userID int64) error
 }
 
 // Access is who may call a route.

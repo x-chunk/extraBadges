@@ -63,6 +63,11 @@ func (m *Module) Lookup(ctx context.Context, ids []int64) (map[int64]any, error)
 // cutoff is the time after which a mark must have been renewed to be visible.
 func (m *Module) cutoff() time.Time { return m.opts.Now().Add(-m.opts.TTL) }
 
+func (*Module) DeleteUser(ctx context.Context, tx *sql.Tx, userID int64) error {
+	_, err := tx.ExecContext(ctx, `DELETE FROM clients WHERE user_id = ?`, userID)
+	return err
+}
+
 func (m *Module) Routes() []module.Route {
 	return []module.Route{
 		{Pattern: "PUT /v1/clients/me", Access: module.User, Handler: m.show},

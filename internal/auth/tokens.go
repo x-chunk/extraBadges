@@ -104,6 +104,14 @@ func (t *Tokens) Revoke(ctx context.Context, token string) error {
 	return nil
 }
 
+// DeleteUser revokes every token of a user as part of tx.
+func (t *Tokens) DeleteUser(ctx context.Context, tx *sql.Tx, userID int64) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM tokens WHERE user_id = ?`, userID); err != nil {
+		return fmt.Errorf("revoke tokens: %w", err)
+	}
+	return nil
+}
+
 // hash is unsalted on purpose: a token is 256 random bits, and the hash has
 // to be looked up.
 func hash(token string) []byte {
