@@ -188,6 +188,7 @@ the same group share a bucket.
 | `PUT /v1/backup` body | 1 MiB | `413 payload_too_large` |
 | Backup `data`, decoded | 512 KiB (`ORBIT_BACKUP_MAX_BYTES`) | `413 payload_too_large` |
 | Backup `encryption` object, as sent | 2 KiB | `413 payload_too_large` |
+| Backup `written_by.version_name` | 64 characters | `400 invalid_request` |
 | `ids` in one lookup | 100 | `400 invalid_request` |
 | Badge `description` | 200 characters | `400 invalid_request` |
 
@@ -749,12 +750,17 @@ included only when the backup is encrypted.
 
 | Field | Type | Notes |
 |-------|------|-------|
-| `revision` | integer | Grows by one with every successful `PUT`. Also sent as `ETag: "<revision>"` |
+| `revision` | integer | 64-bit. Grows by one with every `PUT` that replaces a backup. Also sent as `ETag: "<revision>"` |
 | `updated_at` | time | Time of the last `PUT` |
 | `data_bytes` | integer | Size of decoded `data` |
 | `envelope_version` | integer | From the envelope |
 | `encryption_scheme` | string | `encryption.scheme` from the envelope |
 | `written_by` | version | From the envelope |
+
+A new backup does not start at revision 1. Its first revision is above every
+revision the user's deleted backups had, so a device that remembers an old
+revision gets `412` instead of overwriting the new backup. Clients treat the
+number as opaque.
 
 ### `GET /v1/backup/meta`
 
@@ -831,6 +837,9 @@ so two devices cannot silently overwrite each other:
 | `If-Match: "<revision>"` | Replace only if the current revision is this one |
 | `If-None-Match: *` | Create only if there is no backup yet |
 
+`If-Match` takes a single revision; `*` and lists are not supported. Sending
+both headers is an error too.
+
 A write without either header gets `428 precondition_required`. A write whose
 condition fails gets `412 revision_mismatch`. On success the answer is `200`
 with the new metadata.
@@ -874,7 +883,7 @@ ETag: "7"
 ```
 
 Errors: `400 invalid_request` (bad shape, `envelope_version` other than 1, bad
-scheme name, bad base64), `401 unauthorized`, `412 revision_mismatch`,
+scheme name, bad base64, malformed conditional header), `401 unauthorized`, `412 revision_mismatch`,
 `413 payload_too_large`, `415 unsupported_media_type`,
 `428 precondition_required`, `429 rate_limited`, `503 module_disabled`.
 
