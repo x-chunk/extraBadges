@@ -8,12 +8,13 @@ import (
 	"testing"
 
 	"go.mauve.xchunk.org/orbit/internal/httpapi"
+	"go.mauve.xchunk.org/orbit/internal/ratelimit"
 )
 
 func TestRateLimit(t *testing.T) {
 	d := deps(t)
-	d.ClientLimit = httpapi.RateLimit{Rate: 0, Burst: 2}
-	d.LookupLimit = httpapi.RateLimit{Rate: 0, Burst: 1}
+	d.Limits.Auth = ratelimit.Limit{Rate: 0, Burst: 2}
+	d.Limits.Public = ratelimit.Limit{Rate: 0, Burst: 1}
 	h := httpapi.NewRouter(d)
 
 	send := func(method, path, body, ip string) int {
@@ -46,7 +47,16 @@ func TestRateLimit(t *testing.T) {
 		t.Fatalf("third client call = %d, want 429", code)
 	}
 
-	// Admin and health endpoints are not limited.
+	// Failed admin logins share the auth bucket.
+	if code := send("GET", "/v1/admin/badges", "", "10.0.0.1"); code != http.StatusTooManyRequests {
+		t.Fatalf("admin without a token = %d, want 429", code)
+	}
+	if code := send("GET", "/v1/admin/badges", "", "10.0.0.2"); code != http.StatusUnauthorized {
+		t.Fatalf("admin without a token = %d, want 401", code)
+	}
+	if rec := do(t, h, "GET", "/v1/admin/badges", ""); rec.Code != http.StatusOK {
+		t.Fatalf("admin = %d", rec.Code)
+	}
 	if code := send("GET", "/healthz", "", "10.0.0.1"); code != http.StatusOK {
 		t.Fatalf("healthz = %d", code)
 	}
@@ -54,7 +64,7 @@ func TestRateLimit(t *testing.T) {
 
 func TestRateLimitTrustedProxy(t *testing.T) {
 	d := deps(t)
-	d.LookupLimit = httpapi.RateLimit{Rate: 0, Burst: 1}
+	d.Limits.Public = ratelimit.Limit{Rate: 0, Burst: 1}
 	d.TrustedProxies = []netip.Prefix{netip.MustParsePrefix("172.16.0.0/12")}
 	h := httpapi.NewRouter(d)
 

@@ -15,6 +15,7 @@ import (
 	"go.mauve.xchunk.org/orbit/internal/badge"
 	"go.mauve.xchunk.org/orbit/internal/client"
 	"go.mauve.xchunk.org/orbit/internal/httpx"
+	"go.mauve.xchunk.org/orbit/internal/ratelimit"
 )
 
 // BadgeService is what the HTTP layer needs from the domain.
@@ -58,10 +59,8 @@ type Deps struct {
 	// ClientTTL is how long a client mark stays visible without renewal.
 	ClientTTL time.Duration
 	// Mark is served to clients by GET /v1/config.
-	Mark ClientMark
-	// ClientLimit and LookupLimit throttle public endpoints per IP.
-	ClientLimit RateLimit
-	LookupLimit RateLimit
+	Mark   ClientMark
+	Limits ratelimit.Limits
 	// TrustedProxies are networks whose X-Real-IP header names the client.
 	TrustedProxies []netip.Prefix
 	// Now defaults to time.Now.
@@ -92,14 +91,15 @@ func NewRouter(d Deps) http.Handler {
 	// in plain text.
 	handle("/", func(http.ResponseWriter, *http.Request) error { return httpx.UnknownEndpoint() })
 	handle("GET /healthz", h.health)
-	browse := h.rateLimit(d.LookupLimit)
-	handle("GET /v1/config", browse(h.config))
-	handle("POST /v1/lookup", browse(h.lookup))
-	clients := h.rateLimit(d.ClientLimit)
-	handle("POST /v1/clients/register", clients(h.registerClient))
-	handle("DELETE /v1/clients/me", clients(h.hideClient))
+	public := h.perIP(ratelimit.New(d.Limits.Public, d.Now))
+	handle("GET /v1/config", public(h.config))
+	handle("POST /v1/lookup", public(h.lookup))
+	authLimiter := ratelimit.New(d.Limits.Auth, d.Now)
+	auth := h.perIP(authLimiter)
+	handle("POST /v1/clients/register", auth(h.registerClient))
+	handle("DELETE /v1/clients/me", auth(h.hideClient))
 
-	admin := requireAdmin(d.AdminToken)
+	admin := h.requireAdmin(d.AdminToken, authLimiter)
 	handle(adminPrefix+"/", admin(func(http.ResponseWriter, *http.Request) error { return httpx.UnknownEndpoint() }))
 	handle("GET "+adminPrefix+"/badges", admin(h.list))
 	handle("POST "+adminPrefix+"/badges", admin(h.create))
@@ -110,13 +110,30 @@ func NewRouter(d Deps) http.Handler {
 	return httpx.WithRequest(h.log, mux)
 }
 
-// requireAdmin rejects requests that lack the admin bearer token.
-func requireAdmin(token string) func(httpx.HandlerFunc) httpx.HandlerFunc {
+// perIP spends a token of the client's IP on every request. Handlers wrapped
+// with the same limiter share buckets.
+func (h *Handler) perIP(l *ratelimit.Limiter) func(httpx.HandlerFunc) httpx.HandlerFunc {
+	return func(next httpx.HandlerFunc) httpx.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) error {
+			if err := l.Take(w, ratelimit.ClientIP(r, h.trustedProxies)); err != nil {
+				return err
+			}
+			return next(w, r)
+		}
+	}
+}
+
+// requireAdmin rejects requests that lack the admin bearer token. Only the
+// rejected ones count against the limit.
+func (h *Handler) requireAdmin(token string, failures *ratelimit.Limiter) func(httpx.HandlerFunc) httpx.HandlerFunc {
 	want := []byte(token)
 	return func(next httpx.HandlerFunc) httpx.HandlerFunc {
 		return func(w http.ResponseWriter, r *http.Request) error {
 			got, ok := strings.CutPrefix(r.Header.Get("Authorization"), "Bearer ")
 			if !ok || len(want) == 0 || subtle.ConstantTimeCompare([]byte(got), want) != 1 {
+				if err := failures.Take(w, ratelimit.ClientIP(r, h.trustedProxies)); err != nil {
+					return err
+				}
 				return httpx.Unauthorized()
 			}
 			return next(w, r)

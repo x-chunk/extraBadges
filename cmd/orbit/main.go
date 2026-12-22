@@ -14,6 +14,7 @@ import (
 	"go.mauve.xchunk.org/orbit/internal/badge"
 	"go.mauve.xchunk.org/orbit/internal/config"
 	"go.mauve.xchunk.org/orbit/internal/httpapi"
+	"go.mauve.xchunk.org/orbit/internal/ratelimit"
 	"go.mauve.xchunk.org/orbit/internal/storage/sqlite"
 	"go.mauve.xchunk.org/orbit/internal/telegram"
 )
@@ -62,8 +63,7 @@ func run(log *slog.Logger) error {
 			},
 			ClientTTL:      cfg.ClientTTL,
 			Mark:           httpapi.ClientMark{EmojiID: cfg.MarkEmojiID, Text: cfg.MarkText},
-			ClientLimit:    httpapi.DefaultClientLimit,
-			LookupLimit:    httpapi.DefaultLookupLimit,
+			Limits:         ratelimit.Default(),
 			TrustedProxies: cfg.TrustedProxies,
 		}),
 		ReadHeaderTimeout: 5 * time.Second,
