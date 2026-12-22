@@ -66,6 +66,11 @@ func TestBadges(t *testing.T) {
 	r.want(table, "badges", "get", "1")
 	r.want(table, "badges", "list")
 	r.want(`[{"user_id":1,"emoji_id":5368324170671202286,"description":"Mauve developer"}]`+"\n", "--json", "badges", "list")
+	// Without --description the current one stays, and an empty one clears it.
+	r.want("USER  EMOJI  DESCRIPTION\n1     7      Mauve developer\n", "badges", "set", "1", "--emoji", "7")
+	r.want("USER  EMOJI  DESCRIPTION\n1     7      \n", "badges", "set", "1", "--emoji", "7", "--description", "")
+	r.want("USER  EMOJI  DESCRIPTION\n2     7      \n", "badges", "set", "2", "--emoji", "7")
+	r.want("badge of 2 deleted\n", "badges", "delete", "2")
 	r.want("badge of 1 deleted\n", "badges", "delete", "1")
 	r.fails(1, "not_found", "badges", "get", "1")
 }

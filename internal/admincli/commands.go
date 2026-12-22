@@ -69,6 +69,15 @@ func badgesGet(c *call) error {
 
 func badgesSet(c *call) error {
 	var b badge
+	if !c.set["description"] {
+		// PUT replaces the whole badge, so carry the description over.
+		_, err := c.request(http.MethodGet, "/badges/"+c.arg, nil, &b)
+		var e *serverError
+		if err != nil && !(errors.As(err, &e) && e.code == "not_found") {
+			return err
+		}
+		c.description = b.Description
+	}
 	body := map[string]any{"emoji_id": c.emoji, "description": c.description}
 	if printed, err := c.api(http.MethodPut, "/badges/"+c.arg, body, &b); printed || err != nil {
 		return err

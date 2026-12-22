@@ -1139,6 +1139,8 @@ history or in the process list.
 | `orbit admin users delete <user_id> [--yes]` | `DELETE /v1/admin/users/{user_id}`, asks first unless `--yes` |
 | `orbit admin stats` | `GET /v1/admin/stats` |
 
+`badges set` without `--description` keeps the current description.
+
 Exit codes: `0` success, `1` the server returned an error (its `code` and
 `message` go to stderr), `2` bad usage, `3` the server could not be reached.
 
