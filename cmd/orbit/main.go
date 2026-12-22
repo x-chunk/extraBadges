@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"go.mauve.xchunk.org/orbit/internal/admincli"
 	"go.mauve.xchunk.org/orbit/internal/config"
 	"go.mauve.xchunk.org/orbit/internal/db"
 	"go.mauve.xchunk.org/orbit/internal/httpapi"
@@ -25,9 +26,13 @@ const usage = `usage: orbit <command>
 
 commands:
   serve   run the server
+  admin   manage a running server, see "orbit admin --help"
 `
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "admin" {
+		os.Exit(admincli.Run(os.Args[2:], admincli.IO{In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Getenv: os.Getenv}))
+	}
 	if len(os.Args) != 2 || os.Args[1] != "serve" {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
