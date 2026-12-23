@@ -731,7 +731,7 @@ it is that same gzip-compressed JSON, encrypted.
 | Field | Notes |
 |-------|-------|
 | `schema_version` | Version of the settings schema. Grows when a client migration is needed |
-| `device` | Optional. `name` is the model of the device that wrote the copy, at most 64 characters. Clients show it and must accept a copy without it. Never the name the user gave the device |
+| `device` | Optional. `name` tells which device wrote the copy, at most 64 characters: the name from its system settings, or the brand and model without one. It may hold a real name, so it is shown only to the account's owner. Clients must accept a copy without it |
 | `settings` | Flat map from a stable setting key to a JSON value |
 
 So that new settings never break older clients or other devices:
