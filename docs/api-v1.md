@@ -309,13 +309,17 @@ success.
 
 ### Client token lifecycle
 
-- Log in for an account the first time an Orbit feature needs a token for it,
-  not at app start for every account.
+- Log in for an account when its user connects it to Orbit, never before that
+  and never for the other accounts on the device.
+- "Connected" is a fact the client stores per account, apart from the token. An
+  account that is not connected sends no authorized request.
 - Renew when less than 7 days are left, sending the old token as described
   above, and after any `401 unauthorized`.
 - Keep tokens in app-private storage, never in the settings backup.
-- On logout from an account, call `DELETE /v1/auth/session` and delete the
-  token, even if the call fails.
+- To disconnect, hide the client mark, then call `DELETE /v1/auth/session`. The
+  account stays connected if either fails. The backup stays in Orbit.
+- On logout from an account, call `DELETE /v1/auth/session`, delete the token
+  and end the connection, even if the call fails.
 
 ## Config
 
@@ -593,7 +597,8 @@ endpoints.
 
 Module `clients`. The client mark tells other Mauve users that a person runs
 Mauve. The "show client mark" setting is on by default and the user can turn it
-off. Mauve sends the mark only while it is on, separately for each account.
+off. Mauve sends the mark only while it is on, separately for each account, and
+only for accounts connected to Orbit.
 
 The server only knows that a user runs Mauve. How the mark looks, its icon and its
 text, is up to the client.
@@ -664,8 +669,8 @@ App storage, which is not migrated.
 
 - A device backs up to one "backup account" and uses that account's token for
   every backup call.
-- By default it is the first account that logged in on the device. The user can
-  pick another one in the backup screen.
+- By default it is the first account connected to Orbit on the device. The user
+  can pick another connected one in the backup screen.
 - If the backup account logs out, the device switches to the first remaining
   account and shows the change in the backup screen.
 - The same Telegram account on several devices shares one backup.
@@ -715,6 +720,7 @@ it is that same gzip-compressed JSON, encrypted.
 ```json
 {
   "schema_version": 1,
+  "device": {"name": "Pixel 8"},
   "settings": {
     "OEShowClientMark": true,
     "OEShowExtraBadges": true
@@ -725,6 +731,7 @@ it is that same gzip-compressed JSON, encrypted.
 | Field | Notes |
 |-------|-------|
 | `schema_version` | Version of the settings schema. Grows when a client migration is needed |
+| `device` | Optional. `name` is the model of the device that wrote the copy, at most 64 characters. Clients show it and must accept a copy without it. Never the name the user gave the device |
 | `settings` | Flat map from a stable setting key to a JSON value |
 
 So that new settings never break older clients or other devices:
@@ -908,18 +915,22 @@ Errors: `401 unauthorized`, `429 rate_limited`, `503 module_disabled`.
 
 ### Client sync rules
 
-- **Turning backup on.** Read the metadata. If a backup exists, offer to
-  restore it. If there is none, upload the local settings with
-  `If-None-Match: *`. If the user declines the restore, upload the local
-  settings as described in the next point, so the cloud copy's unknown keys
-  survive.
+- **Turning backup on.** Read the backup. If there is none, upload the local
+  settings with `If-None-Match: *`. If it comes from another device, ask which
+  settings to keep: restore it, or replace it as described in the next point.
 - **Uploading.** Wait until settings have been unchanged for 60 seconds. Then
-  fetch the current backup (`If-None-Match` with the last known revision),
-  merge (keys from the cloud copy that this client does not know, plus every
-  key this client knows from local settings) and `PUT` with
-  `If-Match: "<revision>"`. On `412` repeat, at most 3 times in a row.
+  fetch the current backup, merge (keys from the cloud copy that this client
+  does not know, plus every key this client knows from local settings) and
+  `PUT` with `If-Match: "<revision>"`. Write over a copy only if this device
+  wrote or restored it last, the user chose to replace it, or the merge changes
+  none of its settings. On `412` read the copy again under the same rule, at
+  most 3 times in a row.
+- **One device at a time.** When automatic saving meets a copy from another
+  device, it turns off on this client until the user turns it on again.
 - **Restoring.** Apply known keys, keep defaults for missing ones, and keep the
-  cloud copy's revision as the base of the next upload.
+  cloud copy's revision as the base of the next upload. A client that saves
+  automatically writes the copy once after restoring it, so the device that
+  saved before notices.
 - **Switched off.** When `orbit.backup` is switched off or the module is
   absent from the config, stop syncing and hide the backup screen; local
   settings stay as they are.
@@ -968,9 +979,9 @@ deleted).
   accounts deletes each one separately.
 - Ask for confirmation first and say that the badge, the client mark and the
   cloud backup are gone for good.
-- After `204`, forget the account's token, turn off "show client mark" for that
-  account, and turn off backup if it was the backup account. Otherwise the next
-  sync would create the data again right away.
+- After `204`, forget the account's token, end its connection, and turn off
+  backup if it was the backup account. Otherwise the next sync would create the
+  data again right away. The "show client mark" setting stays as it is.
 - The admin can do the same for a user on request, see
   [Admin API](#admin-api).
 
